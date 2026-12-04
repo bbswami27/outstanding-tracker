@@ -39,6 +39,8 @@ export default function LeftMenuDrawer({
   selectedYear,
   selectedMonth,
   onOpenRoleModal,
+  canInstallApp,
+  onInstallApp,
   onOpenOutstandingUpload,
   onOpenDailyCollectionUpload,
   onOpenBillingUpload,
@@ -188,6 +190,8 @@ export default function LeftMenuDrawer({
             </button>
           </div>
 
+          {canInstallApp && <div className="drawer-section"><button type="button" className="drawer-item" onClick={() => { onClose(); onInstallApp(); }}><Download size={17}/><div><strong>Install App</strong><span>Install on this device</span></div></button></div>}
+
           {/* 3. Admin & Super Admin Only — Data Uploaders */}
           {canEditTargets && (
             <div className="drawer-section">
@@ -248,8 +252,8 @@ export default function LeftMenuDrawer({
               >
                 <FileMinus2 size={17} style={{ color: '#7c3aed' }} />
                 <div>
-                  <strong>4. Provision Ledger (Credit Adjustment)</strong>
-                  <span>Deduct provision credits from Outstanding</span>
+                  <strong>4. Provision Ledger (Document Adjustment)</strong>
+                  <span>Adjust signed provisions by document number</span>
                 </div>
               </button>
             </div>
@@ -426,7 +430,7 @@ export default function LeftMenuDrawer({
               </li>
               <li>
                 <strong>Daily Collection:</strong> Upload the <strong>Daily Collection</strong>{' '}
-                Excel from the menu or top bar to automatically update party-wise and dashboard{' '}
+                Excel from the menu to automatically update party-wise and dashboard{' '}
                 <em>Collection Till Today</em>.
               </li>
               <li>
