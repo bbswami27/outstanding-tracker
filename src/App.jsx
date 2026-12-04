@@ -1676,6 +1676,8 @@ export default function App() {
                     <span>{globalTotals.count.toLocaleString('en-IN')} docs</span>
                   </div>
                   <div className="kpi-value">{formatINR(globalTotals.total)}</div>
+                  <div style={{fontSize:'0.85rem', marginTop:8}}>Gross Outstanding: <strong>{formatINR(globalTotals.total - (globalTotals.prvAmount || 0))}</strong></div>
+                  <div style={{fontSize:'0.85rem'}}>Signed Provision: <strong>{formatINR(globalTotals.prvAmount || 0)}</strong></div>
                   <div className="kpi-sub">
                     {formatINR(globalTotals.total, true)} • {globalTotals.partyCount} Parties •{' '}
                     {globalTotals.agentCount} Recovery Executives
