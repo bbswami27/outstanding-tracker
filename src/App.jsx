@@ -164,6 +164,11 @@ export default function App() {
 
   // Planning Store (Super Admin rights + Month-scoped targets, billing & party plans)
   const [store, setStore] = useState(() => loadPlanningStore());
+  const [draft, setDraft] = useState({});
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualMessage, setManualMessage] = useState('');
+  const dirty = Object.keys(draft).length > 0;
+  useEffect(() => { const warn = e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn); }, [dirty]);
   const [roleState, setRoleState] = useState(() => loadRoleState());
   const [unitMode, setUnitMode] = useState('lakhs'); // 'lakhs' | 'inr'
   const [osBucketFilter, setOsBucketFilter] = useState('all');
@@ -214,7 +219,15 @@ export default function App() {
     setInstallPrompt(null);
   };
 
-  const monthBucket = useMemo(() => getMonthBucket(store, monthKey), [store, monthKey]);
+  const monthBucket = useMemo(() => {
+    const base = getMonthBucket(store, monthKey);
+    const d = draft[monthKey];
+    if (!d) return base;
+    const byUnit = {...base.byUnit}, partyPlans = {...base.partyPlans};
+    for (const [k,v] of Object.entries(d.units || {})) byUnit[k] = {...byUnit[k], ...v};
+    for (const [k,v] of Object.entries(d.parties || {})) partyPlans[k] = {...partyPlans[k], ...v};
+    return {...base, byUnit, partyPlans};
+  }, [store, monthKey, draft]);
   const partyPlans = monthBucket.partyPlans;
 
   // Role permissions
@@ -407,85 +420,45 @@ export default function App() {
     }, delay);
   };
 
-  const handleUpdateUnitTarget = (unit, field, rupeesVal) => {
-    if (!canEditTargets) return;
-    let updatedBucket = null;
-    updateStore((prev) => {
-      const currMonth = getMonthBucket(prev, monthKey);
-      updatedBucket = {
-        ...currMonth,
-        byUnit: {
-          ...currMonth.byUnit,
-          [unit]: {
-            ...(currMonth.byUnit[unit] || {
-              commTarget: 0,
-              govtTarget: 0,
-              slab1: 0,
-              slab2: 0,
-              slab3: 0,
-            }),
-            [field]: rupeesVal,
-          },
-        },
-      };
-      return {
-        ...prev,
-        months: {
-          ...prev.months,
-          [monthKey]: updatedBucket,
-        },
-      };
-    });
-    if (updatedBucket) {
-      scheduleCloudWrite(`month_meta_${monthKey}`, () =>
-        saveCloudMonthMeta(monthKey, updatedBucket)
-      );
-    }
+  const stageManual = (kind, key, field, value) => {
+    if (manualSaving) return;
+    setManualMessage('');
+    setDraft(prev => { const m = prev[monthKey] || {}; const group = m[kind] || {}; return {...prev, [monthKey]: {...m, [kind]: {...group, [key]: {...group[key], [field]: value}}}}; });
   };
-
+  const handleUpdateUnitTarget = (unit, field, value) => {
+    if (canEditTargets) stageManual('units', unit, field, value);
+  };
   const handleChangeRole = (nextRole) => {
+    if (dirty || manualSaving) { alert('Save or cancel pending changes before switching role.'); return; }
     setRoleState(nextRole);
     saveRoleState(nextRole);
   };
-
-  const handleUpdatePartyPlan = (planKey, field, rupeesVal) => {
-    let savedEntry = null;
-    let existingSalesMeta = null;
-    updateStore((prev) => {
-      const currMonth = getMonthBucket(prev, monthKey);
-      const existing = currMonth.partyPlans[planKey] || { projected: 0, actual: 0 };
-      const existingBilling = currMonth.billingByPlanKey?.[planKey];
-      existingSalesMeta = currMonth.billingSalesMetaByPlanKey?.[planKey] || null;
-      savedEntry = {
-        ...existing,
-        [field]: rupeesVal,
-        ...(typeof existingBilling === 'number' ? { billing: existingBilling } : {}),
-        updatedBy: isSuperAdmin
-          ? 'Super Admin'
-          : isDelegatedAdmin
-          ? roleState.adminName
-          : roleState.executiveName || 'Recovery Executive',
-        updatedAt: new Date().toISOString().slice(0, 10),
-      };
-      return {
-        ...prev,
-        months: {
-          ...prev.months,
-          [monthKey]: {
-            ...currMonth,
-            partyPlans: {
-              ...currMonth.partyPlans,
-              [planKey]: savedEntry,
-            },
-          },
-        },
-      };
-    });
-    if (savedEntry) {
-      scheduleCloudWrite(`plan_${monthKey}_${planKey}`, () =>
-        saveCloudPartyPlan(monthKey, planKey, savedEntry, existingSalesMeta)
-      );
-    }
+  const handleUpdatePartyPlan = (key, field, value) => {
+    if (field === 'actual' && !canEditActualManually) return;
+    stageManual('parties', key, field, value);
+  };
+  const saveManualChanges = async () => {
+    if (!dirty || manualSaving) return;
+    setManualSaving(true); setManualMessage(''); setSyncStatus('saving');
+    try {
+      const next = {...store, months: {...store.months}};
+      for (const [m,d] of Object.entries(draft)) {
+        const base = getMonthBucket(store,m);
+        const bucket = {...base, byUnit:{...base.byUnit}, partyPlans:{...base.partyPlans}};
+        if (Object.keys(d.units || {}).length && !canEditTargets) throw Error('Target edit permission required');
+        for (const [k,v] of Object.entries(d.units || {})) bucket.byUnit[k] = {...bucket.byUnit[k],...v};
+        for (const [k,v] of Object.entries(d.parties || {})) {
+          if ('actual' in v && !canEditActualManually) throw Error('Actual edit permission required');
+          const entry = {...(bucket.partyPlans[k] || {projected:0,actual:0}),...v,updatedBy:isSuperAdmin?'Super Admin':roleState.adminName || roleState.executiveName,updatedAt:new Date().toISOString().slice(0,10)};
+          bucket.partyPlans[k]=entry;
+          await saveCloudPartyPlan(m,k,entry,base.billingSalesMetaByPlanKey?.[k] || null);
+        }
+        if (Object.keys(d.units || {}).length) await saveCloudMonthMeta(m,bucket);
+        next.months[m]=bucket;
+      }
+      savePlanningStore(next); setStore(next); setDraft({}); setSyncStatus('live'); setManualMessage('Changes saved successfully');
+    } catch(e) { setSyncStatus('offline'); setManualMessage('Save incomplete. Draft retained; retry. '+(e.message || '')); }
+    finally { setManualSaving(false); }
   };
 
   const handleApplyDailyCollection = ({
@@ -1352,6 +1325,7 @@ export default function App() {
 
   return (
     <div className={`app-shell ${activeTab === 'drilldown' && level >= 3 ? 'focused-drill' : ''}`}>
+      {(canEditTargets || canEditActualManually || roleState.role === 'executive' || dirty) && <div style={{position:'fixed',bottom:0,left:0,right:0,zIndex:90,background:'#fff',borderTop:'1px solid #ccc',padding:'10px 16px',display:'flex',gap:10,alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',color:'#222'}}><span role="status" style={{marginRight:'auto'}}>{manualMessage || (dirty?'Unsaved changes':'No unsaved changes')}</span><button type="button" disabled={!dirty || manualSaving} onClick={()=>{setDraft({});setManualMessage('Changes cancelled');}}>Cancel</button><button type="button" disabled={!dirty || manualSaving} onClick={saveManualChanges} style={{background:'#166534',color:'#fff',padding:'8px 16px',borderRadius:6,opacity:(!dirty || manualSaving) ? 0.5 : 1}}>{manualSaving?'Saving…':'Save Changes'}</button></div>}
       {/* Top Bar */}
       <header className="topbar">
         <div className="brand-left-wrap">
