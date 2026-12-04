@@ -497,3 +497,23 @@ export async function fetchAllCloudMonths() {
 
   return result;
 }
+
+// Manual edits are committed atomically and merge only edited fields.
+export async function saveCloudManualDraft(draft, updatedBy) {
+  await ensureFirebaseAuth();
+  const batch = writeBatch(db);
+  let count = 0;
+  for (const [monthKey, changes] of Object.entries(draft)) {
+    const units = changes.units || {};
+    if (Object.keys(units).length) {
+      batch.set(doc(db, 'abr_months', monthKey), {byUnit: units, updatedAt: nowIso()}, {merge:true});
+      count++;
+    }
+    for (const [key, fields] of Object.entries(changes.parties || {})) {
+      batch.set(doc(db, 'abr_months', monthKey, 'party_plans', sanitizePlanKey(key)), {...fields, updatedBy: String(updatedBy || '').slice(0,100), updatedAt: nowIso()}, {merge:true});
+      count++;
+    }
+  }
+  if (count > 400) throw Error('Too many edits for one save. Cancel and save in smaller groups.');
+  if (count) await batch.commit();
+}
