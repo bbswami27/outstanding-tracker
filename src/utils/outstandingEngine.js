@@ -4,7 +4,10 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
 const TYPE_LABELS = {
-  'NON ACC': 'Non Acc',
+  'NON ACC': 'Non-Acc',
+  AGENCY: 'Agency',
+  INS: 'INS',
+  STRINGER: 'Stringer',
   'BUREAU CHIEF': 'Bureau Chief',
   DIRECT: 'Direct',
   GOVT: 'Govt',
@@ -14,6 +17,18 @@ const TYPE_LABELS = {
 export function normalizeTypeKey(raw) {
   const clean = String(raw || '').trim().replace(/\s+/g, ' ').toUpperCase();
   return clean || 'OTHER';
+}
+
+export const AGENCY_TYPES = ['AGENCY','INS','NON ACC','STRINGER','BUREAU CHIEF','DIRECT','GOVT'];
+export function resolveCustomerType(group, override) {
+  const code = String(group ?? '').trim().toUpperCase();
+  if (['35','CG','CO','DA','SC','SG'].includes(code)) return 'GOVT';
+  if (code === 'PP') return 'DIRECT';
+  if (code === 'AG') {
+    const type = normalizeTypeKey(override).replace(/NON-ACC/g,'NON ACC');
+    return AGENCY_TYPES.includes(type) ? type : 'AGENCY';
+  }
+  return normalizeTypeKey(override);
 }
 
 export function formatTypeLabel(typeKey) {
@@ -152,7 +167,7 @@ export function buildDataset(rawRecords) {
 
   for (let i = 0; i < rawRecords.length; i += 1) {
     const r = rawRecords[i];
-    const typeKey = normalizeTypeKey(r.type ?? r.t);
+    const typeKey = resolveCustomerType(r.custGrp ?? r.cg, r.customerTypeOverride ?? r.t ?? r.typeKey ?? r.type);
     const docDate = r.docDate ?? r.dd ?? '';
     const docNo = cleanStr(r.docNo ?? r.dn);
     const partyName = cleanStr(r.partyName ?? r.p);
