@@ -344,7 +344,7 @@ export async function parseUploadedExcel(file) {
     const candidateMap = {};
     let hits = 0;
     row.forEach((cell, cIdx) => {
-      const key = String(cell || '').trim().toLowerCase();
+      const key = String(cell || '').replace(/\*+/g, '').trim().toLowerCase();
       if (HEADER_ALIASES[key]) {
         candidateMap[cIdx] = HEADER_ALIASES[key];
         hits += 1;
@@ -422,7 +422,7 @@ export async function parseBillingExcel(file) {
       const candidate = {};
       let hits = 0;
       row.forEach((cell, cIdx) => {
-        const key = String(cell || '').trim().toLowerCase();
+        const key = String(cell || '').replace(/\*+/g, '').trim().toLowerCase();
         if (HEADER_ALIASES[key]) {
           candidate[cIdx] = HEADER_ALIASES[key];
           hits += 1;
