@@ -121,8 +121,8 @@ export default function App() {
   }));
 
   // Manual Month & Year Selection for Target & Collection
-  const [selectedYear, setSelectedYear] = useState('2026');
-  const [selectedMonth, setSelectedMonth] = useState('12');
+  const [selectedYear, setSelectedYearRaw] = useState('2026');
+  const [selectedMonth, setSelectedMonthRaw] = useState('12');
   const monthKey = getMonthKey(selectedYear, selectedMonth);
 
   // Tabs & Modals
@@ -169,6 +169,14 @@ export default function App() {
   const [manualSaving, setManualSaving] = useState(false);
   const [manualMessage, setManualMessage] = useState('');
   const dirty = Object.keys(draft).length > 0;
+  const allowPeriodChange = () => {
+    if (!dirty && !manualSaving) return true;
+    alert('Save or cancel pending changes before changing the reporting period.');
+    return false;
+  };
+  const setSelectedYear = value => { if (allowPeriodChange()) setSelectedYearRaw(value); };
+  const setSelectedMonth = value => { if (allowPeriodChange()) setSelectedMonthRaw(value); };
+
   useEffect(() => { const warn = e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } }; window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn); }, [dirty]);
   const [roleState, setRoleState] = useState(() => loadRoleState());
   const [unitMode, setUnitMode] = useState('lakhs'); // 'lakhs' | 'inr'
@@ -1325,7 +1333,7 @@ export default function App() {
     : 'Role: Read-Only';
 
   return (
-    <div className={`app-shell ${activeTab === 'drilldown' && level >= 3 ? 'focused-drill' : ''}`}>
+    <div className={`app-shell ${activeTab === 'drilldown' && level >= 3 ? 'focused-drill' : ''}`} style={{paddingBottom:(canEditTargets || canEditActualManually || roleState.role === 'executive' || dirty)?100:undefined}}>
       {(canEditTargets || canEditActualManually || roleState.role === 'executive' || dirty) && <div style={{position:'fixed',bottom:0,left:0,right:0,zIndex:90,background:'#fff',borderTop:'1px solid #ccc',padding:'10px 16px',display:'flex',gap:10,alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',color:'#222'}}><span role="status" style={{marginRight:'auto'}}>{manualMessage || (dirty?'Unsaved changes':'No unsaved changes')}</span><button type="button" disabled={!dirty || manualSaving} onClick={()=>{setDraft({});setManualMessage('Changes cancelled');}}>Cancel</button><button type="button" disabled={!dirty || manualSaving} onClick={saveManualChanges} style={{background:'#166534',color:'#fff',padding:'8px 16px',borderRadius:6,opacity:(!dirty || manualSaving) ? 0.5 : 1}}>{manualSaving?'Saving…':'Save Changes'}</button></div>}
       {/* Top Bar */}
       <header className="topbar">
