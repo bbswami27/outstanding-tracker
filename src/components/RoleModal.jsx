@@ -192,10 +192,11 @@ export default function RoleModal({
             <Crown size={20} style={{ color: '#7c3aed' }} />
             <h3>Super Admin &amp; Role Rights Control</h3>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <X size={18} /> Back
           </button>
         </div>
+        <div className="modal-scroll-body">
 
         {/* Sub-tabs inside Modal */}
         <div className="mode-toggle" style={{ marginTop: 10, marginBottom: 12 }}>
@@ -605,6 +606,7 @@ export default function RoleModal({
           </div>
         )}
 
+        </div>
         <div className="modal-footer">
           <div className="modal-actions-right">
             <button type="button" className="btn-secondary" onClick={onClose}>

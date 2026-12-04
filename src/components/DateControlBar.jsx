@@ -12,6 +12,7 @@ const PRESETS = [
 
 export default function DateControlBar({ dateConfig, setDateConfig, maxDocDate }) {
   const bounds = getBoundarySummary(dateConfig);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const [notDueDraft, setNotDueDraft] = useState(String(dateConfig.notDueMaxDays));
   const [dueDraft, setDueDraft] = useState(String(dateConfig.dueMaxDays));
 
@@ -28,7 +29,10 @@ export default function DateControlBar({ dateConfig, setDateConfig, maxDocDate }
   };
 
   return (
-    <section className="date-bar">
+    <section className={`date-bar ${mobileExpanded ? "date-expanded" : ""}`}>
+      <button type="button" className="mobile-date-toggle" aria-expanded={mobileExpanded} onClick={() => setMobileExpanded(v => !v)}>
+        <Calendar size={15} /> <span>Ageing · {dateConfig.asOnDate}</span><span>{mobileExpanded ? "Hide ▲" : "Edit ▼"}</span>
+      </button>
       <div className="date-bar-top">
         <div className="date-bar-title">
           <Calendar size={18} />

@@ -39,7 +39,7 @@ export default function LeftMenuDrawer({
   selectedYear,
   selectedMonth,
   onOpenRoleModal,
-  canInstallApp,
+  onOpenCustomerMaster,
   onInstallApp,
   onOpenOutstandingUpload,
   onOpenDailyCollectionUpload,
@@ -78,6 +78,8 @@ export default function LeftMenuDrawer({
         </div>
 
         <div className="drawer-body">
+          {canEditTargets && <button className="drawer-item" onClick={onOpenCustomerMaster}><UserCheck size={17}/><div><strong>Customer &amp; Recovery Executive Master</strong><span>Manual editing and Excel mapping</span></div></button>}
+          {onInstallApp && <button type="button" className="drawer-item" onClick={() => { onClose(); onInstallApp(); }}><Download size={17}/><div><strong>Install App</strong><span>Install on supported browser</span></div></button>}
           {/* 1. Reports & Tabs */}
           <div className="drawer-section">
             <div className="drawer-section-title">REPORTS &amp; TABS</div>
@@ -90,7 +92,7 @@ export default function LeftMenuDrawer({
               <Layers size={17} style={{ color: '#2563eb' }} />
               <div>
                 <strong>Target &amp; Collection (Dashboard)</strong>
-                <span>Main dashboard: Unit Targets, Slabs &amp; 4-level OS drilldown</span>
+                <span>Main dashboard: Unit Targets, Slabs &amp; Unit → Client → Document drilldown</span>
               </div>
             </button>
 
@@ -190,8 +192,6 @@ export default function LeftMenuDrawer({
             </button>
           </div>
 
-          {canInstallApp && <div className="drawer-section"><button type="button" className="drawer-item" onClick={() => { onClose(); onInstallApp(); }}><Download size={17}/><div><strong>Install App</strong><span>Install on this device</span></div></button></div>}
-
           {/* 3. Admin & Super Admin Only — Data Uploaders */}
           {canEditTargets && (
             <div className="drawer-section">
@@ -252,8 +252,8 @@ export default function LeftMenuDrawer({
               >
                 <FileMinus2 size={17} style={{ color: '#7c3aed' }} />
                 <div>
-                  <strong>4. Provision Ledger (Document Adjustment)</strong>
-                  <span>Adjust signed provisions by document number</span>
+                  <strong>4. Provision Ledger (Credit Adjustment)</strong>
+                  <span>Deduct provision credits from Outstanding</span>
                 </div>
               </button>
             </div>
@@ -430,7 +430,7 @@ export default function LeftMenuDrawer({
               </li>
               <li>
                 <strong>Daily Collection:</strong> Upload the <strong>Daily Collection</strong>{' '}
-                Excel from the menu to automatically update party-wise and dashboard{' '}
+                Excel from the menu or top bar to automatically update party-wise and dashboard{' '}
                 <em>Collection Till Today</em>.
               </li>
               <li>

@@ -72,10 +72,11 @@ export default function DailyCollectionModal({
               Upload Daily Collection Excel ({formatMonthFullYear(selectedYear, selectedMonth)})
             </h3>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <X size={18} /> Back
           </button>
         </div>
+        <div className="modal-scroll-body">
 
         <p className="modal-subtitle">
           Updates <strong>Party-wise Actual Collection</strong> and automatically rolls up into{' '}
@@ -225,6 +226,7 @@ export default function DailyCollectionModal({
           </div>
         )}
 
+        </div>
         <div className="modal-footer">
           <button
             type="button"

@@ -624,7 +624,8 @@ export default function MainDashboardTables({
             </div>
           </div>
 
-          <div className="dashboard-helper-note">
+          <details className="dashboard-helper-note compact-help">
+            <summary>Calculation / collection details</summary>
             <span>
               <strong>Target Vs Collection ({monthShortYr})</strong> —{' '}
               <strong>Confirmed By Unit</strong> updates from Recovery Executives&apos; Projected
@@ -638,7 +639,7 @@ export default function MainDashboardTables({
                 </>
               )}
             </span>
-          </div>
+          </details>
 
           {/* Target Vs Collection (COMM, GOVT, All) */}
           <div className="table-wrap main-dash-wrap" style={{ maxHeight: 'none' }}>

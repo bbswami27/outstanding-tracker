@@ -22,6 +22,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import CustomerMaster, {masterKey,mappedType} from './components/CustomerMaster';
 import AreaSummaryReport from './components/AreaSummaryReport';
 import BillingModal from './components/BillingModal';
 import DailyCollectionModal from './components/DailyCollectionModal';
@@ -58,6 +59,7 @@ import {
   exportRowsToExcel,
   formatDisplayDate,
   formatINR,
+  formatTypeLabel,
   sumTotals,
 } from './utils/outstandingEngine';
 import {
@@ -102,6 +104,8 @@ const BUCKET_LABELS = {
 };
 
 export default function App() {
+  const [masterOpen,setMasterOpen]=useState(false);
+  const [customerMaster,setCustomerMaster]=useState(()=>{try{return JSON.parse(localStorage.getItem('abr_customer_master_v1')||'{}')}catch{return {}}});
   const [dataset, setDataset] = useState(EMPTY_DATASET);
 
   const [dateConfig, setDateConfig] = useState(() => ({
@@ -210,23 +214,7 @@ export default function App() {
     setInstallPrompt(null);
   };
 
-  const [draft, setDraft] = useState({units:{}, parties:{}});
-  const [saveBusy, setSaveBusy] = useState(false);
-  const [saveMessage, setSaveMessage] = useState('');
-  const draftDirty = Object.keys(draft.units).length + Object.keys(draft.parties).length > 0;
-  const monthBucket = useMemo(() => {
-    const base = getMonthBucket(store, monthKey);
-    const byUnit = {...base.byUnit}, partyPlans = {...base.partyPlans};
-    for(const [k,v] of Object.entries(draft.units)) byUnit[k]={...byUnit[k],...v};
-    for(const [k,v] of Object.entries(draft.parties)) partyPlans[k]={...partyPlans[k],...v};
-    return {...base,byUnit,partyPlans};
-  }, [store, monthKey, draft]);
-  useEffect(() => {
-    if(!draftDirty) return;
-    const warn = e => {e.preventDefault(); e.returnValue='';};
-    window.addEventListener('beforeunload',warn);
-    return () => window.removeEventListener('beforeunload',warn);
-  },[draftDirty]);
+  const monthBucket = useMemo(() => getMonthBucket(store, monthKey), [store, monthKey]);
   const partyPlans = monthBucket.partyPlans;
 
   // Role permissions
@@ -419,41 +407,85 @@ export default function App() {
     }, delay);
   };
 
-  const handleUpdateUnitTarget = (unit, field, value) => {
-    if (!canEditTargets || saveBusy) return;
-    setSaveMessage('');
-    setDraft(d=>({...d,units:{...d.units,[unit]:{...d.units[unit],[field]:value}}}));
+  const handleUpdateUnitTarget = (unit, field, rupeesVal) => {
+    if (!canEditTargets) return;
+    let updatedBucket = null;
+    updateStore((prev) => {
+      const currMonth = getMonthBucket(prev, monthKey);
+      updatedBucket = {
+        ...currMonth,
+        byUnit: {
+          ...currMonth.byUnit,
+          [unit]: {
+            ...(currMonth.byUnit[unit] || {
+              commTarget: 0,
+              govtTarget: 0,
+              slab1: 0,
+              slab2: 0,
+              slab3: 0,
+            }),
+            [field]: rupeesVal,
+          },
+        },
+      };
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [monthKey]: updatedBucket,
+        },
+      };
+    });
+    if (updatedBucket) {
+      scheduleCloudWrite(`month_meta_${monthKey}`, () =>
+        saveCloudMonthMeta(monthKey, updatedBucket)
+      );
+    }
   };
-  const handleChangeRole = nextRole => {
-    if(saveBusy || (draftDirty && !window.confirm('Discard unsaved figures?'))) return;
-    setDraft({units:{},parties:{}});
-    setRoleState(nextRole); saveRoleState(nextRole);
+
+  const handleChangeRole = (nextRole) => {
+    setRoleState(nextRole);
+    saveRoleState(nextRole);
   };
-  const handleUpdatePartyPlan = (planKey, field, value) => {
-    if(saveBusy || (field==='actual' && !canEditActualManually)) return;
-    setSaveMessage('');
-    setDraft(d=>({...d,parties:{...d.parties,[planKey]:{...d.parties[planKey],[field]:value}}}));
-  };
-  const saveDraft = async () => {
-    if(!draftDirty || saveBusy) return;
-    setSaveBusy(true); setSaveMessage('');
-    try {
-      const bucket = getMonthBucket(store,monthKey);
-      const next = {...bucket,byUnit:{...bucket.byUnit},partyPlans:{...bucket.partyPlans}};
-      for(const [k,v] of Object.entries(draft.units)) next.byUnit[k]={...next.byUnit[k],...v};
-      if(Object.keys(draft.units).length) {
-        if(!canEditTargets) throw new Error('Permission denied');
-        await saveCloudMonthMeta(monthKey,next);
-      }
-      for(const [k,v] of Object.entries(draft.parties)){
-        const entry={...next.partyPlans[k],...v,updatedAt:new Date().toISOString()};
-        next.partyPlans[k]=entry;
-        await saveCloudPartyPlan(monthKey,k,entry,bucket.billingSalesMetaByPlanKey?.[k]||null);
-      }
-      updateStore(prev=>({...prev,months:{...prev.months,[monthKey]:next}}));
-      setDraft({units:{},parties:{}}); setSaveMessage('Changes saved successfully');
-    } catch(e){setSaveMessage('Save failed or partially synced. Retry Save Changes.');}
-    finally{setSaveBusy(false);}
+
+  const handleUpdatePartyPlan = (planKey, field, rupeesVal) => {
+    let savedEntry = null;
+    let existingSalesMeta = null;
+    updateStore((prev) => {
+      const currMonth = getMonthBucket(prev, monthKey);
+      const existing = currMonth.partyPlans[planKey] || { projected: 0, actual: 0 };
+      const existingBilling = currMonth.billingByPlanKey?.[planKey];
+      existingSalesMeta = currMonth.billingSalesMetaByPlanKey?.[planKey] || null;
+      savedEntry = {
+        ...existing,
+        [field]: rupeesVal,
+        ...(typeof existingBilling === 'number' ? { billing: existingBilling } : {}),
+        updatedBy: isSuperAdmin
+          ? 'Super Admin'
+          : isDelegatedAdmin
+          ? roleState.adminName
+          : roleState.executiveName || 'Recovery Executive',
+        updatedAt: new Date().toISOString().slice(0, 10),
+      };
+      return {
+        ...prev,
+        months: {
+          ...prev.months,
+          [monthKey]: {
+            ...currMonth,
+            partyPlans: {
+              ...currMonth.partyPlans,
+              [planKey]: savedEntry,
+            },
+          },
+        },
+      };
+    });
+    if (savedEntry) {
+      scheduleCloudWrite(`plan_${monthKey}_${planKey}`, () =>
+        saveCloudPartyPlan(monthKey, planKey, savedEntry, existingSalesMeta)
+      );
+    }
   };
 
   const handleApplyDailyCollection = ({
@@ -527,18 +559,21 @@ export default function App() {
   // Classify all rows
   const classifiedRows = useMemo(() => {
     return dataset.rows.map((r) => {
+      const entry=customerMaster[masterKey(r)];
+      const typeKey=mappedType(r,entry);
+      r={...r,typeKey,typeLabel:formatTypeLabel(typeKey)};
       const { status, ageDays } = classifyRow(r, dateConfig);
       return {
         ...r,
         _status: status,
         _ageDays: ageDays,
         _category: getCategoryFromType(r.typeKey),
-        _effectiveAgent: useMappedAgents
+        _effectiveAgent: entry?.executive !== undefined ? (entry.executive.trim() || "Unassigned / Blank") : useMappedAgents
           ? r.agentName
           : r.rawAgentName || 'Unassigned / Blank',
       };
     });
-  }, [dataset.rows, dateConfig, useMappedAgents]);
+  }, [dataset.rows, dateConfig, useMappedAgents, customerMaster]);
 
   const allExecutiveNames = useMemo(() => {
     const set = new Set();
@@ -802,6 +837,7 @@ export default function App() {
       (r) =>
         r.customer === selectedParty.customer &&
         r.busiArea === selectedParty.busiArea &&
+        r._category === selectedParty.category &&
         (selectedUnit === 'ALL' ? true : r.salesOrg === selectedUnit)
     );
   }, [level3ExecRows, selectedParty, selectedUnit]);
@@ -857,6 +893,8 @@ export default function App() {
       due,
       notDue,
       total: overdue + due + notDue,
+      gross: level4AllPartyBills.filter(b => b.docType !== 'PRV').reduce((sum,b) => sum + b.amount,0),
+      provision: level4AllPartyBills.filter(b => b.docType === 'PRV').reduce((sum,b) => sum + b.amount,0),
       projected: Number(plan.projected) || 0,
       actual: Number(plan.actual) || 0,
     };
@@ -1131,10 +1169,7 @@ export default function App() {
   };
 
   const handleApplyProvision = ({ rows: prvRows, fileName, applyMode }) => {
-    const baseRows =
-      applyMode === 'replace'
-        ? dataset.rows.filter((r) => r.docType !== 'PRV')
-        : dataset.rows.slice();
+    const baseRows = dataset.rows.filter((r) => r.docType !== 'PRV').map(r => ({...r, type:r.typeKey, salesAgentName:r.rawAgentName, salesAgent:r.rawAgentCode}));
     const combined = buildDataset([...baseRows, ...prvRows]);
     const cleanBaseName = dataset.fileName
       ? dataset.fileName.replace(/\s*\+\s*Provision:.*$/i, '')
@@ -1316,7 +1351,7 @@ export default function App() {
     : 'Role: Read-Only';
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${activeTab === 'drilldown' && level >= 3 ? 'focused-drill' : ''}`}>
       {/* Top Bar */}
       <header className="topbar">
         <div className="brand-left-wrap">
@@ -1381,13 +1416,27 @@ export default function App() {
         </div>
       </header>
 
-      {draftDirty || saveMessage ? <div role="status" style={{position:'sticky',top:0,zIndex:20,background:'#fff',color:'#172554',padding:10,display:'flex',gap:10,flexWrap:'wrap',alignItems:'center'}}>{draftDirty && <><strong>Unsaved changes</strong><button className="btn-primary" disabled={saveBusy} onClick={saveDraft}>{saveBusy?'Saving...':'Save Changes'}</button><button className="btn-secondary" disabled={saveBusy} onClick={()=>{setDraft({units:{},parties:{}});setSaveMessage('Changes cancelled');}}>Cancel</button></>}{saveMessage}</div>:null}
+      {(activeTab !== 'drilldown' || level !== 1) && (
+        <div className="persistent-back-bar">
+          <button type="button" onClick={() => {
+            if (activeTab === 'drilldown' && level === 4) setLevel(3);
+            else if (activeTab === 'executives' && execSelectedParty) setExecSelectedParty(null);
+            else if (activeTab === 'executives' && execSelectedAgent) setExecSelectedAgent(null);
+            else { setActiveTab('drilldown'); goToLevel1(); }
+          }}><ArrowLeft size={18} /> Back</button>
+          <button type="button" onClick={() => { setActiveTab('drilldown'); goToLevel1(); }}>Dashboard</button>
+        </div>
+      )}
+
       {/* Date Selection Control Bar */}
+      <details key={`age-${activeTab}-${level}`} className="drill-ageing" open={activeTab !== 'drilldown' || level === 1 ? true : undefined}>
+        {activeTab === 'drilldown' && level >= 3 && <summary>Ageing settings</summary>}
       <DateControlBar
         dateConfig={dateConfig}
         setDateConfig={setDateConfig}
         maxDocDate={dataset.meta.maxDate}
       />
+      </details>
 
       {/* TAB 1: 4-LEVEL DRILLDOWN */}
       {activeTab === 'drilldown' && (
@@ -1423,20 +1472,20 @@ export default function App() {
                 <>
                   <ChevronRight size={14} className="crumb-sep" />
                   <span className="crumb-btn current">
-                    3. Document-wise: {selectedParty.partyName}
+                    3. Bill-wise: {selectedParty.partyName}
                   </span>
                 </>
               )}
             </nav>
 
-            <div className="global-filters">
+            <details key={`filter-${level}`} className="drill-filters" open={level === 1 ? true : undefined}><summary>Filters</summary><div className="global-filters">
               <div className="period-picker-group" title="Select Year and Month to review Dashboard reports">
                 <CalendarDays size={15} style={{ color: 'var(--primary)' }} />
                 <select
                   className="filter-select"
                   aria-label="Dashboard Review Month"
                   value={selectedMonth}
-                  onChange={(e) => {if(saveBusy || (draftDirty && !window.confirm('Discard unsaved figures?'))) return; setDraft({units:{},parties:{}}); setSelectedMonth(e.target.value);}}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
                 >
                   {MONTHS.map((m) => (
                     <option key={m.value} value={m.value}>
@@ -1448,7 +1497,7 @@ export default function App() {
                   className="filter-select"
                   aria-label="Dashboard Review Year"
                   value={selectedYear}
-                  onChange={(e) => {if(saveBusy || (draftDirty && !window.confirm('Discard unsaved figures?'))) return; setDraft({units:{},parties:{}}); setSelectedYear(e.target.value);}}
+                  onChange={(e) => setSelectedYear(e.target.value)}
                 >
                   {YEARS.map((y) => (
                     <option key={y} value={y}>
@@ -1506,7 +1555,7 @@ export default function App() {
                 />
                 Map Blank Recovery Executives
               </label>
-            </div>
+            </div></details>
           </div>
 
           {/* LEVEL 1: Target Vs Collection + Target Slab */}
@@ -1521,7 +1570,7 @@ export default function App() {
                       </strong>
                       <div style={{ fontSize: '0.8rem', color: '#78350f', marginTop: 2 }}>
                         {canEditTargets
-                          ? 'Use the top buttons or top-left ☰ menu to upload Outstanding Detail, Daily Collection, Billing, or Provision Ledger Excel.'
+                          ? 'Use the top-left ☰ menu to upload Outstanding Detail, Daily Collection, Billing, or Provision Ledger Excel.'
                           : 'Only Admin and Super Admin can upload Excel reports. Sign in as Admin / Super Admin if you need to upload data.'}
                       </div>
                     </div>
@@ -1563,8 +1612,6 @@ export default function App() {
                     <span>{globalTotals.count.toLocaleString('en-IN')} docs</span>
                   </div>
                   <div className="kpi-value">{formatINR(globalTotals.total)}</div>
-                  <div style={{fontSize:'0.85rem', marginTop:8}}>Gross Outstanding: <strong>{formatINR(globalTotals.total - (globalTotals.prvAmount || 0))}</strong></div>
-                  <div style={{fontSize:'0.85rem'}}>Signed Provision: <strong>{formatINR(globalTotals.prvAmount || 0)}</strong></div>
                   <div className="kpi-sub">
                     {formatINR(globalTotals.total, true)} • {globalTotals.partyCount} Parties •{' '}
                     {globalTotals.agentCount} Recovery Executives
@@ -1668,9 +1715,7 @@ export default function App() {
                 canEditTargets={canEditTargets}
                 isSuperAdmin={isSuperAdmin}
                 onDrillBusinessArea={(ba, cat) => openBusinessArea(ba, cat, osBucketFilter)}
-                canInstallApp={Boolean(installPrompt)}
-        onInstallApp={handleInstallApp}
-        onOpenRoleModal={() => setRoleModalOpen(true)}
+                onOpenRoleModal={() => setRoleModalOpen(true)}
                 onOpenDailyCollection={() => setDailyModalOpen(true)}
                 onOpenBillingUpload={() => setBillingModalOpen(true)}
               />
@@ -1678,295 +1723,6 @@ export default function App() {
           )}
 
           {/* LEVEL 2: Recovery Executive-wise Breakdown */}
-          {level === 2 && (
-            <section className="panel">
-              <div className="panel-header">
-                <div className="panel-title">
-                  <button type="button" className="btn-export" onClick={goToLevel1}>
-                    <ArrowLeft size={14} /> Back
-                  </button>
-                  <span className="step-tag">2ND DRILLDOWN</span>
-                  <h2>
-                    Recovery Executive-wise — Business Area:{' '}
-                    {selectedBusiArea === 'ALL' ? 'All Business Areas' : selectedBusiArea} (
-                    {BUCKET_LABELS[selectedBucket]})
-                  </h2>
-                </div>
-
-                <div className="panel-tools">
-                  <div className="mode-toggle">
-                    <button
-                      type="button"
-                      className={unitMode === 'lakhs' ? 'active' : ''}
-                      onClick={() => setUnitMode('lakhs')}
-                    >
-                      ₹ Lakhs
-                    </button>
-                    <button
-                      type="button"
-                      className={unitMode === 'inr' ? 'active' : ''}
-                      onClick={() => setUnitMode('inr')}
-                    >
-                      Exact ₹
-                    </button>
-                  </div>
-
-                  <div className="mode-toggle">
-                    {[
-                      ['all', 'All'],
-                      ['overdue', 'Overdues'],
-                      ['due', 'Dues'],
-                      ['not_due', 'Not Dues'],
-                    ].map(([k, lbl]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={selectedBucket === k ? 'active' : ''}
-                        onClick={() => setSelectedBucket(k)}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div style={{ position: 'relative' }}>
-                    <Search
-                      size={14}
-                      style={{
-                        position: 'absolute',
-                        left: 10,
-                        top: 11,
-                        color: 'var(--muted)',
-                      }}
-                    />
-                    <input
-                      type="text"
-                      className="search-input"
-                      style={{ paddingLeft: 30, width: 210 }}
-                      placeholder="Search Recovery Executive..."
-                      value={agentSearch}
-                      onChange={(e) => setAgentSearch(e.target.value)}
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn-export"
-                    onClick={() =>
-                      exportRowsToExcel(
-                        level2RecoveryExecRows.map((r) => ({
-                          Period: formatMonthFullYear(selectedYear, selectedMonth),
-                          'Business Area': selectedBusiArea,
-                          'Recovery Executive': r.label,
-                          'Executive Code': r.agentCode,
-                          Overdue: r.overdue,
-                          Due: r.due,
-                          'Not Due': r.notDue,
-                          'Total OS': r.total,
-                          'Projected Collection': r.projected,
-                          'Actual Collection': r.actual,
-                          Balance: r.planBalance,
-                          Parties: r.partyCount,
-                          Bills: r.count,
-                        })),
-                        `BA_${selectedBusiArea}_Recovery_Executives_${selectedYear}_${selectedMonth}.xlsx`,
-                        'Recovery Executives'
-                      )
-                    }
-                  >
-                    <Download size={14} /> Export Excel
-                  </button>
-                </div>
-              </div>
-
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'label')}
-                      >
-                        Recovery Executive (Click for Party-wise)
-                        <SortIcon active={agentSort.key === 'label'} dir={agentSort.dir} />
-                      </th>
-                      <th>Code</th>
-                      <th
-                        className="num"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'overdue')}
-                      >
-                        Overdue
-                        <SortIcon active={agentSort.key === 'overdue'} dir={agentSort.dir} />
-                      </th>
-                      <th
-                        className="num"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'due')}
-                      >
-                        Due
-                        <SortIcon active={agentSort.key === 'due'} dir={agentSort.dir} />
-                      </th>
-                      <th
-                        className="num"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'notDue')}
-                      >
-                        Not Due
-                        <SortIcon active={agentSort.key === 'notDue'} dir={agentSort.dir} />
-                      </th>
-                      <th
-                        className="num"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'total')}
-                      >
-                        Total OS
-                        <SortIcon active={agentSort.key === 'total'} dir={agentSort.dir} />
-                      </th>
-                      <th
-                        className="num"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'projected')}
-                      >
-                        Projected Coll.
-                        <SortIcon active={agentSort.key === 'projected'} dir={agentSort.dir} />
-                      </th>
-                      <th
-                        className="num col-yellow-head"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'actual')}
-                      >
-                        Actual Coll.
-                        <SortIcon active={agentSort.key === 'actual'} dir={agentSort.dir} />
-                      </th>
-                      <th
-                        className="num"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => toggleSort(setAgentSort, 'partyCount')}
-                      >
-                        Parties
-                        <SortIcon
-                          active={agentSort.key === 'partyCount'}
-                          dir={agentSort.dir}
-                        />
-                      </th>
-                      <th className="num">Bills</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      className="clickable-row"
-                      style={{ background: '#f8fafc' }}
-                      onClick={() => openRecoveryExec('ALL', selectedBucket)}
-                    >
-                      <td className="link-cell">
-                        All Recovery Executives ({level2RecoveryExecRows.length})
-                      </td>
-                      <td>—</td>
-                      <td className="num" style={{ color: 'var(--overdue)', fontWeight: 600 }}>
-                        {toDisplayAmount(level2Totals.overdue, unitMode)}
-                      </td>
-                      <td className="num" style={{ color: 'var(--due)', fontWeight: 600 }}>
-                        {toDisplayAmount(level2Totals.due, unitMode)}
-                      </td>
-                      <td className="num" style={{ color: 'var(--notdue)', fontWeight: 600 }}>
-                        {toDisplayAmount(level2Totals.notDue, unitMode)}
-                      </td>
-                      <td className="num" style={{ fontWeight: 700 }}>
-                        {toDisplayAmount(level2Totals.total, unitMode)}
-                      </td>
-                      <td className="num" style={{ fontWeight: 600 }}>
-                        {toDisplayAmount(level2Totals.projected, unitMode)}
-                      </td>
-                      <td className="num col-yellow-cell" style={{ fontWeight: 700 }}>
-                        {toDisplayAmount(level2Totals.actual, unitMode)}
-                      </td>
-                      <td className="num">
-                        {new Set(level2BucketFiltered.map((r) => r.customer)).size}
-                      </td>
-                      <td className="num">{level2Totals.count}</td>
-                    </tr>
-
-                    {level2RecoveryExecRows.map((row) => (
-                      <tr
-                        key={row.key}
-                        className="clickable-row"
-                        onClick={() => openRecoveryExec(row.key, selectedBucket)}
-                      >
-                        <td className="link-cell">{row.label}</td>
-                        <td>{row.agentCode || '—'}</td>
-                        <td className="num">
-                          <button
-                            type="button"
-                            className="bucket-btn overdue"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openRecoveryExec(row.key, 'overdue');
-                            }}
-                          >
-                            {toDisplayAmount(row.overdue, unitMode)}
-                          </button>
-                        </td>
-                        <td className="num">
-                          <button
-                            type="button"
-                            className="bucket-btn due"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openRecoveryExec(row.key, 'due');
-                            }}
-                          >
-                            {toDisplayAmount(row.due, unitMode)}
-                          </button>
-                        </td>
-                        <td className="num">
-                          <button
-                            type="button"
-                            className="bucket-btn notdue"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openRecoveryExec(row.key, 'not_due');
-                            }}
-                          >
-                            {toDisplayAmount(row.notDue, unitMode)}
-                          </button>
-                        </td>
-                        <td className="num" style={{ fontWeight: 700 }}>
-                          {toDisplayAmount(row.total, unitMode)}
-                        </td>
-                        <td className="num" style={{ fontWeight: 600 }}>
-                          {toDisplayAmount(row.projected, unitMode)}
-                        </td>
-                        <td className="num col-yellow-cell" style={{ fontWeight: 700 }}>
-                          {toDisplayAmount(row.actual, unitMode)}
-                        </td>
-                        <td className="num">{row.partyCount}</td>
-                        <td className="num">{row.count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={2}>
-                        Total ({level2RecoveryExecRows.length} Recovery Executives)
-                      </td>
-                      <td className="num">{toDisplayAmount(level2Totals.overdue, unitMode)}</td>
-                      <td className="num">{toDisplayAmount(level2Totals.due, unitMode)}</td>
-                      <td className="num">{toDisplayAmount(level2Totals.notDue, unitMode)}</td>
-                      <td className="num">{toDisplayAmount(level2Totals.total, unitMode)}</td>
-                      <td className="num">{toDisplayAmount(level2Totals.projected, unitMode)}</td>
-                      <td className="num">{toDisplayAmount(level2Totals.actual, unitMode)}</td>
-                      <td className="num">
-                        {new Set(level2BucketFiltered.map((r) => r.customer)).size}
-                      </td>
-                      <td className="num">{level2Totals.count}</td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </section>
-          )}
-
           {/* LEVEL 3: Party-wise Breakdown + Projected Plan & Daily Collection */}
           {level === 3 && (
             <section className="panel">
@@ -1975,12 +1731,9 @@ export default function App() {
                   <button type="button" className="btn-export" onClick={goToLevel1}>
                     <ArrowLeft size={14} /> Back
                   </button>
-                  <span className="step-tag">CLIENT-WISE</span>
+                  <span className="step-tag">2ND DRILLDOWN</span>
                   <h2>
-                    Client-wise ({level3PartyRows.length} Clients) —{' '}
-                    {formatMonthFullYear(selectedYear, selectedMonth)} | BA:{' '}
-                    {selectedBusiArea === 'ALL' ? 'All' : selectedBusiArea} | Recovery Executive:{' '}
-                    {selectedRecoveryExec === 'ALL' ? 'All' : selectedRecoveryExec}
+                    {selectedBusiArea === 'ALL' ? 'All Units' : selectedBusiArea} · {level3PartyRows.length} Parties · {categoryFilter}
                   </h2>
                 </div>
 
@@ -2077,7 +1830,7 @@ export default function App() {
               </div>
 
               <div
-                className="dashboard-helper-note"
+                className="dashboard-helper-note drill-helper"
                 style={{
                   display: 'flex',
                   flexWrap: 'wrap',
@@ -2119,25 +1872,10 @@ export default function App() {
                     </>
                   )}
                 </span>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    type="button"
-                    className="btn-xs"
-                    onClick={() => setDailyModalOpen(true)}
-                  >
-                    Upload Daily Collection Excel
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-xs"
-                    onClick={() => setRoleModalOpen(true)}
-                  >
-                    Switch Role / Rights
-                  </button>
-                </div>
+
               </div>
 
-              {level3UnitSummary.length > 1 && (
+              {selectedBusiArea === 'ALL' && level3UnitSummary.length > 1 && (
                 <div
                   style={{
                     padding: '8px 18px',
@@ -2187,7 +1925,7 @@ export default function App() {
                           Party Name (Click for Bills)
                           <SortIcon active={partySort.key === 'label'} dir={partySort.dir} />
                         </th>
-                        <th>BA</th>
+                        {selectedBusiArea === 'ALL' && <th>BA</th>}
                         <th>Cat</th>
                         <th>Recovery Executive</th>
                         <th
@@ -2254,7 +1992,7 @@ export default function App() {
                         >
                           <td>{row.customer}</td>
                           <td className="link-cell">{row.label}</td>
-                          <td>{row.busiArea}</td>
+                          {selectedBusiArea === 'ALL' && <td>{row.busiArea}</td>}
                           <td>
                             <span
                               className={`cat-badge ${
@@ -2305,7 +2043,7 @@ export default function App() {
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={5}>Total ({level3PartyRows.length} Parties)</td>
+                        <td colSpan={selectedBusiArea === 'ALL' ? 5 : 4}>Total ({level3PartyRows.length} Parties)</td>
                         <td className="num">
                           {toDisplayAmount(level3PartyTotals.overdue, unitMode)}
                         </td>
@@ -2344,7 +2082,7 @@ export default function App() {
                   <button type="button" className="btn-export" onClick={() => setLevel(3)}>
                     <ArrowLeft size={14} /> Back to Parties
                   </button>
-                  <span className="step-tag">4TH DRILLDOWN</span>
+                  <span className="step-tag">3RD DRILLDOWN</span>
                   <h2>Party Detail Bill-wise — {selectedParty.partyName}</h2>
                 </div>
 
@@ -2410,7 +2148,9 @@ export default function App() {
                   </strong>
                 </div>
                 <div>
-                  <span>Party Net Total</span>
+                  <span>Gross OS</span><strong>{formatINR(level4Summary.gross)}</strong>
+                </div><div><span>Signed Provision</span><strong>{formatINR(level4Summary.provision)}</strong>
+                </div><div><span>Party Net Total</span>
                   <strong>{formatINR(level4Summary.total)}</strong>
                 </div>
                 <div>
@@ -3369,7 +3109,10 @@ export default function App() {
         </section>
       )}
 
+      {masterOpen && canEditTargets && <CustomerMaster rows={dataset.rows} value={customerMaster} onClose={()=>setMasterOpen(false)} onSave={next=>{try{localStorage.setItem('abr_customer_master_v1',JSON.stringify(next));setCustomerMaster(next);setMasterOpen(false);}catch(e){alert('Unable to save: '+e.message)}}}/>}
       <LeftMenuDrawer
+        onInstallApp={installPrompt ? handleInstallApp : null}
+        onOpenCustomerMaster={()=>{setDrawerOpen(false);setMasterOpen(true)}}
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         activeTab={activeTab}

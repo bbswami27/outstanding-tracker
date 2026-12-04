@@ -26,22 +26,18 @@ export default function ProvisionModal({
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
-  const applyMode = 'replace';
-  const forceCreditNegative = false;
   const inputRef = useRef(null);
 
   if (!isOpen) return null;
 
-  const parseFile = async (file, forceNegFlag) => {
+  const parseFile = async (file) => {
     if (!file) return;
     setError('');
     setLoading(true);
     setPreview(null);
     setSelectedFile(file);
     try {
-      const result = await parseProvisionLedgerExcel(file, datasetRows, {
-        forceCreditNegative: forceNegFlag,
-      });
+      const result = await parseProvisionLedgerExcel(file, datasetRows);
       setPreview(result);
     } catch (err) {
       setError(err?.message || 'Could not parse Provision Ledger Excel file.');
@@ -50,10 +46,9 @@ export default function ProvisionModal({
     }
   };
 
-
   const handleConfirm = () => {
     if (!preview) return;
-    onApplyProvision({ ...preview, applyMode });
+    onApplyProvision({ ...preview, applyMode: 'replace' });
     setPreview(null);
     setSelectedFile(null);
     onClose();
@@ -65,17 +60,17 @@ export default function ProvisionModal({
         <div className="modal-header">
           <div className="modal-title">
             <FileMinus2 size={20} style={{ color: '#7c3aed' }} />
-            <h3>Provision Ledger Credit Adjustment Uploader</h3>
+            <h3>SAP FS1ON Provision Upload (Document Match v2)</h3>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <X size={18} /> Back
           </button>
         </div>
+        <div className="modal-scroll-body">
 
         <p className="modal-subtitle">
           Upload your <strong>Provision Ledger</strong> Excel (<code>.xls</code>, <code>.xlsx</code>,{' '}
-          <code>.csv</code>) to adjust <strong>Credit Amounts</strong> against Party, Recovery
-          Executive &amp; Business Area Outstanding (<code>PRV</code> entries). Access is restricted
+          <code>.csv</code>) to apply signed debit and credit amounts by <strong>Document Number only</strong>. Access is restricted
           to <strong>Admin &amp; Super Admin</strong>.
         </p>
 
@@ -121,7 +116,15 @@ export default function ProvisionModal({
             alignItems: 'center',
           }}
         >
-          <strong>Replace previous provisions • Preserve SAP debit / credit signs</strong>
+          <div className="mode-toggle">
+            <button
+              type="button"
+              className="active" disabled
+            >
+              Replace Old Provision Adjustments
+            </button>
+          </div>
+          <span>Signed SAP amounts; match Document Number only. Unmatched and ambiguous documents excluded.</span>
         </div>
 
         <div
@@ -134,7 +137,7 @@ export default function ProvisionModal({
           onDrop={(e) => {
             e.preventDefault();
             setDragging(false);
-            parseFile(e.dataTransfer.files?.[0], forceCreditNegative);
+            parseFile(e.dataTransfer.files?.[0]);
           }}
           onClick={() => inputRef.current?.click()}
         >
@@ -143,7 +146,7 @@ export default function ProvisionModal({
             type="file"
             accept=".xls,.xlsx,.xlsm,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,*/*"
             style={{ display: 'none' }}
-            onChange={(e) => parseFile(e.target.files?.[0], forceCreditNegative)}
+            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; parseFile(file); }}
           />
           <Upload size={30} />
           <p className="drop-main">
@@ -152,7 +155,7 @@ export default function ProvisionModal({
               : 'Click to select or drag & drop Provision Ledger Excel'}
           </p>
           <span className="drop-hint">
-            Expected columns: DocumentNo and Amount in local cur.
+            Required SAP columns: DocumentNo and Amount in local cur. Customer / Party Name is not required.
           </span>
         </div>
 
@@ -176,7 +179,7 @@ export default function ProvisionModal({
                 <strong>{preview.rows.length.toLocaleString('en-IN')}</strong>
               </div>
               <div>
-                <span>Net Signed Adjustment</span>
+                <span>Signed Net Adjustment</span>
                 <strong style={{ color: '#7c3aed' }}>
                   {formatINR(preview.totalAdjustment)}
                 </strong>
@@ -186,14 +189,14 @@ export default function ProvisionModal({
                 <strong>{preview.matchedCount} rows</strong>
               </div>
               <div>
-                <span>Excluded / Ambiguous Documents</span>
-                <strong>{preview.unmatchedCount} rows</strong>
+                <span>Unmatched Documents (excluded)</span>
+                <strong>{preview.unmatchedCount} documents; {preview.ambiguousCount} ambiguous</strong>
               </div>
             </div>
-            {preview.exceptions?.length > 0 && <button type="button" className="btn-secondary" onClick={() => { const csv = 'Document,Amount,Reason\\n' + preview.exceptions.map(x => [x.docNo,x.amount,x.reason].join(',')).join('\\n'); const url = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); const a = document.createElement('a'); a.href=url; a.download='provision-exceptions.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(url),1000); }}>Download Exceptions</button>}
           </div>
         )}
 
+        </div>
         <div className="modal-footer">
           <button
             type="button"
@@ -211,10 +214,10 @@ export default function ProvisionModal({
             <button
               type="button"
               className="btn-primary"
-              disabled={!preview || preview.rows.length === 0}
+              disabled={loading || !preview || preview.rows.length === 0}
               onClick={handleConfirm}
             >
-              Save Provision Adjustment ({preview ? `${preview.rows.length} rows` : 'Select File'})
+              Replace Provision ({preview ? `${preview.rows.length} rows` : 'Select File'})
             </button>
           </div>
         </div>

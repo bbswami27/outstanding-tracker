@@ -44,10 +44,11 @@ export default function BillingModal({ isOpen, onClose, onApplyBilling }) {
             <Receipt size={20} style={{ color: '#2563eb' }} />
             <h3>Upload Billing Excel</h3>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <X size={18} /> Back
           </button>
         </div>
+        <div className="modal-scroll-body">
 
         <p className="modal-subtitle">
           Upload Billing / Invoice Excel (<code>.xls</code>, <code>.xlsx</code>,{' '}
@@ -146,6 +147,7 @@ export default function BillingModal({ isOpen, onClose, onApplyBilling }) {
           </div>
         )}
 
+        </div>
         <div className="modal-footer">
           <button
             type="button"

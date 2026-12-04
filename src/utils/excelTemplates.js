@@ -253,57 +253,10 @@ export async function downloadBillingTemplate() {
  * Adjusts Credit Amount from Outstanding against matched Parties / Units.
  */
 export async function downloadProvisionTemplate() {
-  const sampleRows = [
-    {
-      'Busi Area': 'HISS',
-      'Sales Org': 'HISS',
-      Type: 'NON ACC',
-      Customer: '60048578',
-      'Party Name': 'SAMPLE ADVERTISING AGENCY',
-      'Recovery Executive': 'SANJAY KUMAR',
-      'Doc No.': 'PRV-1001',
-      'Doc Date': '2026-06-30',
-      'Provision Amount': 15000,
-      Narration: 'Doubtful Debt Provision Credit Adjustment',
-    },
-    {
-      'Busi Area': 'PANI',
-      'Sales Org': 'PANI',
-      Type: 'BUREAU CHIEF',
-      Customer: '40124121',
-      'Party Name': 'SAMPLE STRINGER BUREAU',
-      'Recovery Executive': 'MANISH AGARWAL',
-      'Doc No.': 'PRV-1002',
-      'Doc Date': '',
-      'Provision Amount': 8500,
-      Narration: 'Credit adjustment (blank Doc Date adjusts Overdue)',
-    },
-  ];
-
-  const guideRows = [
-    { Column: 'Busi Area', Required: 'Recommended', Description: 'HISS, PANI, ROHT, REWA, or FARI (optional if Customer matches Outstanding or Sales Org is given)' },
-    { Column: 'Sales Org', Required: 'Optional', Description: 'SAP Sales Org code — automatically converts to Business Area' },
-    { Column: 'Type', Required: 'Optional', Description: 'NON ACC, BUREAU CHIEF, Direct, Govt, or Cash (auto-matched from party in Outstanding if blank)' },
-    { Column: 'Customer', Required: 'Yes (or Party Name)', Description: 'Customer / Party Code matching Outstanding report' },
-    { Column: 'Party Name', Required: 'Yes (or Customer)', Description: 'Exact Party Name (fallback match if Customer code is omitted)' },
-    { Column: 'Recovery Executive', Required: 'Optional', Description: 'Auto-mapped from party primary Recovery Executive in Outstanding' },
-    { Column: 'Doc No.', Required: 'Optional', Description: 'Provision ledger voucher / reference number' },
-    { Column: 'Doc Date', Required: 'Optional', Description: 'Date of provisioned invoice/entry (YYYY-MM-DD). If left blank, adjusts the Overdue bucket directly.' },
-    { Column: 'Provision Amount', Required: 'Yes', Description: 'Credit amount in ₹ to deduct from Outstanding (can be entered as positive 15000 or -15000; auto-applied as credit reduction)' },
-    { Column: 'Narration', Required: 'Optional', Description: 'Provision ledger remarks' },
-  ];
-
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(
-    wb,
-    buildSheetWithWidths(sampleRows, [12, 12, 14, 13, 28, 22, 14, 13, 18, 38]),
-    'Provision_Ledger'
-  );
-  XLSX.utils.book_append_sheet(
-    wb,
-    buildSheetWithWidths(guideRows, [20, 20, 88]),
-    'Format_Guide'
-  );
-
+  XLSX.utils.book_append_sheet(wb, buildSheetWithWidths([
+    {DocumentNo: '1600000001', 'Amount in local cur.': -15000},
+    {DocumentNo: '1600000001', 'Amount in local cur.': 5000},
+  ], [22, 25]), 'Provision_Ledger');
   await exportWorkbookToExcel(wb, 'Provision_Ledger_Template.xlsx');
 }

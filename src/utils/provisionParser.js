@@ -1,45 +1,20 @@
 import * as XLSX from 'xlsx';
-
-const key = v => String(v ?? '').trim().replace(/^0+(?=\d)/, '');
-const header = v => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-export async function parseProvisionLedgerExcel(file, datasetRows = []) {
-  const index = new Map();
-  for (const row of datasetRows) {
-    if (row.docType === 'PRV' || !key(row.docNo)) continue;
-    const k = key(row.docNo);
-    if (!index.has(k)) index.set(k, []);
-    index.get(k).push(row);
-  }
-  const wb = XLSX.read(await file.arrayBuffer(), {type:'array'});
-  const totals = new Map();
-  let scannedSheets = 0;
-  for (const name of wb.SheetNames) {
-    const matrix = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:true, defval:''});
-    const h = matrix.slice(0,15).findIndex(row => row.some(v=>['documentno','documentnumber','docno'].includes(header(v))) && row.some(v=>['amountinlocalcur','amountinlocalcurrency','provisionamount','creditamount','amount'].includes(header(v))));
-    if(h<0) continue;
-    scannedSheets++;
-    const cols = matrix[h].map(header);
-    const d = cols.findIndex(v=>['documentno','documentnumber','docno'].includes(v));
-    const a = cols.findIndex(v=>['amountinlocalcur','amountinlocalcurrency','provisionamount','creditamount','amount'].includes(v));
-    for(const row of matrix.slice(h+1)){
-      const k=key(row[d]); if(!k || row[a]==='') continue;
-      const n=Number(String(row[a]).replace(/,/g,'').trim().replace(/^(.*)-$/,'-$1'));
-      if(!Number.isFinite(n)) continue;
-      totals.set(k,(totals.get(k)||0)+Math.round(n*100));
-    }
-  }
-  if(!scannedSheets) throw new Error('Expected DocumentNo and Amount in local cur. columns.');
-  const rows=[], exceptions=[];
-  for(const [docNo,cents] of totals){
-    const matches=index.get(docNo)||[];
-    const parties=new Set(matches.map(r=>String(r.customer||r.partyName||'').trim()));
-    const allocations=new Set(matches.map(r=>[r.busiArea,r.docDate,r.typeKey,r.agentCode].join('|')));
-    if(!matches.length || parties.size!==1 || parties.has('') || allocations.size!==1){
-      exceptions.push({docNo,amount:cents/100,reason:!matches.length?'Not in outstanding':'Ambiguous outstanding allocation'}); continue;
-    }
-    if(!cents) continue;
-    const r=matches[0];
-    rows.push({...r,type:r.typeKey||r.type,docType:'PRV',spGl:'P',amount:cents/100,salesAgent:r.agentCode||r.salesAgent,salesAgentName:r.agentName||r.salesAgentName,text:'Document provision adjustment'});
-  }
-  return {fileName:file.name,scannedSheets,rows,matchedCount:rows.length,unmatchedCount:exceptions.length,exceptions,totalAdjustment:Math.round(rows.reduce((s,r)=>s+r.amount,0)*100)/100};
+const key = v => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g,'');
+const doc = v => String(v ?? '').trim().replace(/^0+(?=\d)/,'').replace(/\.0+$/,'');
+const cents = v => { const s=String(v??'').trim().replace(/,/g,'').replace(/^\((.*)\)$/,'-$1').replace(/^(.*)-$/,'-$1'); if(!s)return null; const n=Number(s); return Number.isFinite(n)?Math.round(n*100):null; };
+export async function parseProvisionLedgerExcel(file, datasetRows=[]) {
+ const index=new Map();
+ for(const r of datasetRows){if(r.docType==='PRV'||!doc(r.docNo))continue;const d=doc(r.docNo);if(!index.has(d))index.set(d,[]);index.get(d).push(r);}
+ if(!index.size)throw new Error('Upload Outstanding Excel first (document numbers required).');
+ const wb=XLSX.read(await file.arrayBuffer(),{type:'array',dense:true});
+ const sums=new Map();let scannedSheets=0,invalidCount=0;
+ for(const name of wb.SheetNames){const m=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''});let h=-1,di=-1,ai=-1;
+ for(let i=0;i<Math.min(30,m.length);i++){const k=m[i].map(key);di=k.findIndex(x=>['documentno','documentnumber','docno','docnumber'].includes(x));ai=k.findIndex(x=>['amountinlocalcur','amountinlocalcurrency','provisionamount','creditamount','amount'].includes(x));if(di>=0&&ai>=0){h=i;break;}}
+ if(h<0)continue;scannedSheets++;
+ for(let i=h+1;i<m.length;i++){const d=doc(m[i][di]),a=cents(m[i][ai]);if(!d||!/^\d+$/.test(d)||a===null){invalidCount++;continue;}sums.set(d,(sums.get(d)||0)+a);}}
+ if(!scannedSheets)throw new Error('Expected DocumentNo and Amount in local cur. columns.');
+ const rows=[];let unmatchedCount=0,ambiguousCount=0,matchedCount=0;
+ for(const [d,a] of sums){if(!a)continue;const candidates=index.get(d);if(!candidates){unmatchedCount++;continue;}const identities=new Set(candidates.map(r=>JSON.stringify([r.customer,r.busiArea,r.docDate,r.typeKey])));if(identities.size!==1){ambiguousCount++;continue;}const r=candidates[0];matchedCount++;rows.push({...r,type:r.typeKey,docNo:r.docNo,docType:'PRV',spGl:'P',amount:a/100,salesAgentName:r.rawAgentName||r.agentName,salesAgent:r.rawAgentCode||r.agentCode,text:'Signed provision adjustment: '+file.name});}
+ if(!rows.length)throw new Error('No matching non-zero provision documents. Unmatched: '+unmatchedCount+'; ambiguous: '+ambiguousCount);
+ return {fileName:file.name,scannedSheets,rows,matchedCount,unmatchedCount,ambiguousCount,invalidCount,totalAdjustment:rows.reduce((s,r)=>s+Math.round(r.amount*100),0)/100};
 }

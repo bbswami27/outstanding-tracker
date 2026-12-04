@@ -46,10 +46,11 @@ export default function UploadModal({ isOpen, onClose, onApplyDataset }) {
             <FileSpreadsheet size={20} />
             <h3>Upload Outstanding Excel Report</h3>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Back">
+            <X size={18} /> Back
           </button>
         </div>
+        <div className="modal-scroll-body">
 
         <p className="modal-subtitle">
           Supports <code>.xls</code>, <code>.xlsx</code>, <code>.xlsm</code>, and <code>.csv</code>.
@@ -134,6 +135,7 @@ export default function UploadModal({ isOpen, onClose, onApplyDataset }) {
           </div>
         )}
 
+        </div>
         <div className="modal-footer">
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button
