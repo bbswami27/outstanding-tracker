@@ -210,7 +210,23 @@ export default function App() {
     setInstallPrompt(null);
   };
 
-  const monthBucket = useMemo(() => getMonthBucket(store, monthKey), [store, monthKey]);
+  const [draft, setDraft] = useState({units:{}, parties:{}});
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
+  const draftDirty = Object.keys(draft.units).length + Object.keys(draft.parties).length > 0;
+  const monthBucket = useMemo(() => {
+    const base = getMonthBucket(store, monthKey);
+    const byUnit = {...base.byUnit}, partyPlans = {...base.partyPlans};
+    for(const [k,v] of Object.entries(draft.units)) byUnit[k]={...byUnit[k],...v};
+    for(const [k,v] of Object.entries(draft.parties)) partyPlans[k]={...partyPlans[k],...v};
+    return {...base,byUnit,partyPlans};
+  }, [store, monthKey, draft]);
+  useEffect(() => {
+    if(!draftDirty) return;
+    const warn = e => {e.preventDefault(); e.returnValue='';};
+    window.addEventListener('beforeunload',warn);
+    return () => window.removeEventListener('beforeunload',warn);
+  },[draftDirty]);
   const partyPlans = monthBucket.partyPlans;
 
   // Role permissions
@@ -403,85 +419,41 @@ export default function App() {
     }, delay);
   };
 
-  const handleUpdateUnitTarget = (unit, field, rupeesVal) => {
-    if (!canEditTargets) return;
-    let updatedBucket = null;
-    updateStore((prev) => {
-      const currMonth = getMonthBucket(prev, monthKey);
-      updatedBucket = {
-        ...currMonth,
-        byUnit: {
-          ...currMonth.byUnit,
-          [unit]: {
-            ...(currMonth.byUnit[unit] || {
-              commTarget: 0,
-              govtTarget: 0,
-              slab1: 0,
-              slab2: 0,
-              slab3: 0,
-            }),
-            [field]: rupeesVal,
-          },
-        },
-      };
-      return {
-        ...prev,
-        months: {
-          ...prev.months,
-          [monthKey]: updatedBucket,
-        },
-      };
-    });
-    if (updatedBucket) {
-      scheduleCloudWrite(`month_meta_${monthKey}`, () =>
-        saveCloudMonthMeta(monthKey, updatedBucket)
-      );
-    }
+  const handleUpdateUnitTarget = (unit, field, value) => {
+    if (!canEditTargets || saveBusy) return;
+    setSaveMessage('');
+    setDraft(d=>({...d,units:{...d.units,[unit]:{...d.units[unit],[field]:value}}}));
   };
-
-  const handleChangeRole = (nextRole) => {
-    setRoleState(nextRole);
-    saveRoleState(nextRole);
+  const handleChangeRole = nextRole => {
+    if(saveBusy || (draftDirty && !window.confirm('Discard unsaved figures?'))) return;
+    setDraft({units:{},parties:{}});
+    setRoleState(nextRole); saveRoleState(nextRole);
   };
-
-  const handleUpdatePartyPlan = (planKey, field, rupeesVal) => {
-    let savedEntry = null;
-    let existingSalesMeta = null;
-    updateStore((prev) => {
-      const currMonth = getMonthBucket(prev, monthKey);
-      const existing = currMonth.partyPlans[planKey] || { projected: 0, actual: 0 };
-      const existingBilling = currMonth.billingByPlanKey?.[planKey];
-      existingSalesMeta = currMonth.billingSalesMetaByPlanKey?.[planKey] || null;
-      savedEntry = {
-        ...existing,
-        [field]: rupeesVal,
-        ...(typeof existingBilling === 'number' ? { billing: existingBilling } : {}),
-        updatedBy: isSuperAdmin
-          ? 'Super Admin'
-          : isDelegatedAdmin
-          ? roleState.adminName
-          : roleState.executiveName || 'Recovery Executive',
-        updatedAt: new Date().toISOString().slice(0, 10),
-      };
-      return {
-        ...prev,
-        months: {
-          ...prev.months,
-          [monthKey]: {
-            ...currMonth,
-            partyPlans: {
-              ...currMonth.partyPlans,
-              [planKey]: savedEntry,
-            },
-          },
-        },
-      };
-    });
-    if (savedEntry) {
-      scheduleCloudWrite(`plan_${monthKey}_${planKey}`, () =>
-        saveCloudPartyPlan(monthKey, planKey, savedEntry, existingSalesMeta)
-      );
-    }
+  const handleUpdatePartyPlan = (planKey, field, value) => {
+    if(saveBusy || (field==='actual' && !canEditActualManually)) return;
+    setSaveMessage('');
+    setDraft(d=>({...d,parties:{...d.parties,[planKey]:{...d.parties[planKey],[field]:value}}}));
+  };
+  const saveDraft = async () => {
+    if(!draftDirty || saveBusy) return;
+    setSaveBusy(true); setSaveMessage('');
+    try {
+      const bucket = getMonthBucket(store,monthKey);
+      const next = {...bucket,byUnit:{...bucket.byUnit},partyPlans:{...bucket.partyPlans}};
+      for(const [k,v] of Object.entries(draft.units)) next.byUnit[k]={...next.byUnit[k],...v};
+      if(Object.keys(draft.units).length) {
+        if(!canEditTargets) throw new Error('Permission denied');
+        await saveCloudMonthMeta(monthKey,next);
+      }
+      for(const [k,v] of Object.entries(draft.parties)){
+        const entry={...next.partyPlans[k],...v,updatedAt:new Date().toISOString()};
+        next.partyPlans[k]=entry;
+        await saveCloudPartyPlan(monthKey,k,entry,bucket.billingSalesMetaByPlanKey?.[k]||null);
+      }
+      updateStore(prev=>({...prev,months:{...prev.months,[monthKey]:next}}));
+      setDraft({units:{},parties:{}}); setSaveMessage('Changes saved successfully');
+    } catch(e){setSaveMessage('Save failed or partially synced. Retry Save Changes.');}
+    finally{setSaveBusy(false);}
   };
 
   const handleApplyDailyCollection = ({
@@ -1408,6 +1380,7 @@ export default function App() {
         </div>
       </header>
 
+      {draftDirty || saveMessage ? <div role="status" style={{position:'sticky',top:0,zIndex:20,background:'#fff',color:'#172554',padding:10,display:'flex',gap:10,flexWrap:'wrap',alignItems:'center'}}>{draftDirty && <><strong>Unsaved changes</strong><button className="btn-primary" disabled={saveBusy} onClick={saveDraft}>{saveBusy?'Saving...':'Save Changes'}</button><button className="btn-secondary" disabled={saveBusy} onClick={()=>{setDraft({units:{},parties:{}});setSaveMessage('Changes cancelled');}}>Cancel</button></>}{saveMessage}</div>:null}
       {/* Date Selection Control Bar */}
       <DateControlBar
         dateConfig={dateConfig}
@@ -1478,7 +1451,7 @@ export default function App() {
                   className="filter-select"
                   aria-label="Dashboard Review Month"
                   value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  onChange={(e) => {if(saveBusy || (draftDirty && !window.confirm('Discard unsaved figures?'))) return; setDraft({units:{},parties:{}}); setSelectedMonth(e.target.value);}}
                 >
                   {MONTHS.map((m) => (
                     <option key={m.value} value={m.value}>
@@ -1490,7 +1463,7 @@ export default function App() {
                   className="filter-select"
                   aria-label="Dashboard Review Year"
                   value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
+                  onChange={(e) => {if(saveBusy || (draftDirty && !window.confirm('Discard unsaved figures?'))) return; setDraft({units:{},parties:{}}); setSelectedYear(e.target.value);}}
                 >
                   {YEARS.map((y) => (
                     <option key={y} value={y}>
