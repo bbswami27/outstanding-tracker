@@ -46,6 +46,7 @@ import {
   publishCloudDataset,
   saveCloudConfig,
   saveCloudMonthMeta,
+  saveCloudManualDraft,
   saveCloudPartyPlan,
   subscribeCloudConfig,
   subscribeCloudDataset,
@@ -441,22 +442,22 @@ export default function App() {
     if (!dirty || manualSaving) return;
     setManualSaving(true); setManualMessage(''); setSyncStatus('saving');
     try {
-      const next = {...store, months: {...store.months}};
-      for (const [m,d] of Object.entries(draft)) {
-        const base = getMonthBucket(store,m);
-        const bucket = {...base, byUnit:{...base.byUnit}, partyPlans:{...base.partyPlans}};
+      for (const d of Object.values(draft)) {
         if (Object.keys(d.units || {}).length && !canEditTargets) throw Error('Target edit permission required');
-        for (const [k,v] of Object.entries(d.units || {})) bucket.byUnit[k] = {...bucket.byUnit[k],...v};
-        for (const [k,v] of Object.entries(d.parties || {})) {
-          if ('actual' in v && !canEditActualManually) throw Error('Actual edit permission required');
-          const entry = {...(bucket.partyPlans[k] || {projected:0,actual:0}),...v,updatedBy:isSuperAdmin?'Super Admin':roleState.adminName || roleState.executiveName,updatedAt:new Date().toISOString().slice(0,10)};
-          bucket.partyPlans[k]=entry;
-          await saveCloudPartyPlan(m,k,entry,base.billingSalesMetaByPlanKey?.[k] || null);
-        }
-        if (Object.keys(d.units || {}).length) await saveCloudMonthMeta(m,bucket);
-        next.months[m]=bucket;
+        for (const v of Object.values(d.parties || {})) if ('actual' in v && !canEditActualManually) throw Error('Actual edit permission required');
       }
-      savePlanningStore(next); setStore(next); setDraft({}); setSyncStatus('live'); setManualMessage('Changes saved successfully');
+      await saveCloudManualDraft(draft, isSuperAdmin?'Super Admin':roleState.adminName || roleState.executiveName);
+      setStore(prev => {
+        const next = {...prev, months:{...prev.months}};
+        for (const [m,d] of Object.entries(draft)) {
+          const base=getMonthBucket(prev,m), byUnit={...base.byUnit}, partyPlans={...base.partyPlans};
+          for(const [k,v] of Object.entries(d.units || {})) byUnit[k]={...byUnit[k],...v};
+          for(const [k,v] of Object.entries(d.parties || {})) partyPlans[k]={...partyPlans[k],...v};
+          next.months[m]={...base,byUnit,partyPlans};
+        }
+        savePlanningStore(next); return next;
+      });
+      setDraft({}); setSyncStatus('live'); setManualMessage('Changes saved successfully');
     } catch(e) { setSyncStatus('offline'); setManualMessage('Save incomplete. Draft retained; retry. '+(e.message || '')); }
     finally { setManualSaving(false); }
   };
