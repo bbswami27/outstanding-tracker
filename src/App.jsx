@@ -1405,77 +1405,6 @@ export default function App() {
             </button>
           )}
 
-          <button
-            type="button"
-            className={`btn-role ${
-              isSuperAdmin || isDelegatedAdmin
-                ? 'is-admin'
-                : roleState.role === 'executive'
-                ? 'is-exec'
-                : ''
-            }`}
-            onClick={() => setRoleModalOpen(true)}
-          >
-            {isSuperAdmin ? (
-              <Crown size={15} />
-            ) : isDelegatedAdmin ? (
-              <ShieldCheck size={15} />
-            ) : roleState.role === 'executive' ? (
-              <UserCheck size={15} />
-            ) : (
-              <Eye size={15} />
-            )}
-            {roleButtonLabel}
-          </button>
-
-          {canEditTargets && (
-            <>
-              <button
-                type="button"
-                className="btn-daily-coll"
-                onClick={() => setDailyModalOpen(true)}
-              >
-                <FileSpreadsheet size={15} /> Daily Collection
-              </button>
-
-              <button
-                type="button"
-                className="btn-billing"
-                onClick={() => setBillingModalOpen(true)}
-              >
-                <Receipt size={15} /> Billing Excel
-              </button>
-
-              <button
-                type="button"
-                className="btn-upload"
-                onClick={() => setUploadOpen(true)}
-              >
-                <Upload size={15} /> OS Excel
-              </button>
-
-              <button
-                type="button"
-                className="btn-upload"
-                style={{ background: '#7c3aed' }}
-                onClick={() => setProvisionModalOpen(true)}
-                title="Upload Provision Ledger for credit adjustment from Outstanding"
-              >
-                <FileMinus2 size={15} /> Provision Ledger
-              </button>
-            </>
-          )}
-
-          {installPrompt && (
-            <button
-              type="button"
-              className="btn-export"
-              onClick={handleInstallApp}
-              title="Install this app to Desktop / Chrome Apps"
-            >
-              <MonitorDown size={15} /> Install App
-            </button>
-          )}
         </div>
       </header>
 
@@ -1781,7 +1710,9 @@ export default function App() {
                 canEditTargets={canEditTargets}
                 isSuperAdmin={isSuperAdmin}
                 onDrillBusinessArea={(ba, cat) => openBusinessArea(ba, cat, osBucketFilter)}
-                onOpenRoleModal={() => setRoleModalOpen(true)}
+                canInstallApp={Boolean(installPrompt)}
+        onInstallApp={handleInstallApp}
+        onOpenRoleModal={() => setRoleModalOpen(true)}
                 onOpenDailyCollection={() => setDailyModalOpen(true)}
                 onOpenBillingUpload={() => setBillingModalOpen(true)}
               />
