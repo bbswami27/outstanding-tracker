@@ -992,7 +992,8 @@ export default function App() {
     setSelectedUnit('ALL');
     setSelectedParty(null);
     setAgentSearch('');
-    setLevel(2);
+    setPartySearch('');
+    setLevel(3);
   };
 
   const openRecoveryExec = (agentName, bucket = selectedBucket) => {
@@ -1401,22 +1402,6 @@ export default function App() {
                 1. Target &amp; Collection ({formatMonthFullYear(selectedYear, selectedMonth)})
               </button>
 
-              {level >= 2 && (
-                <>
-                  <ChevronRight size={14} className="crumb-sep" />
-                  <button
-                    type="button"
-                    className={`crumb-btn ${level === 2 ? 'current' : ''}`}
-                    onClick={() =>
-                      openBusinessArea(selectedBusiArea, categoryFilter, selectedBucket)
-                    }
-                  >
-                    2. Recovery Executive (
-                    {selectedBusiArea === 'ALL' ? 'All Business Areas' : selectedBusiArea})
-                  </button>
-                </>
-              )}
-
               {level >= 3 && (
                 <>
                   <ChevronRight size={14} className="crumb-sep" />
@@ -1425,9 +1410,9 @@ export default function App() {
                     className={`crumb-btn ${level === 3 ? 'current' : ''}`}
                     onClick={() => openRecoveryExec(selectedRecoveryExec, selectedBucket)}
                   >
-                    3. Party-wise (
+                    2. Client-wise (
                     {selectedRecoveryExec === 'ALL'
-                      ? 'All Recovery Executives'
+                      ? (selectedBusiArea === 'ALL' ? 'All Units' : selectedBusiArea)
                       : selectedRecoveryExec}
                     )
                   </button>
@@ -1438,7 +1423,7 @@ export default function App() {
                 <>
                   <ChevronRight size={14} className="crumb-sep" />
                   <span className="crumb-btn current">
-                    4. Bill-wise: {selectedParty.partyName}
+                    3. Document-wise: {selectedParty.partyName}
                   </span>
                 </>
               )}
@@ -1987,12 +1972,12 @@ export default function App() {
             <section className="panel">
               <div className="panel-header">
                 <div className="panel-title">
-                  <button type="button" className="btn-export" onClick={() => setLevel(2)}>
+                  <button type="button" className="btn-export" onClick={goToLevel1}>
                     <ArrowLeft size={14} /> Back
                   </button>
-                  <span className="step-tag">3RD DRILLDOWN</span>
+                  <span className="step-tag">CLIENT-WISE</span>
                   <h2>
-                    Party-wise ({level3PartyRows.length} Parties) —{' '}
+                    Client-wise ({level3PartyRows.length} Clients) —{' '}
                     {formatMonthFullYear(selectedYear, selectedMonth)} | BA:{' '}
                     {selectedBusiArea === 'ALL' ? 'All' : selectedBusiArea} | Recovery Executive:{' '}
                     {selectedRecoveryExec === 'ALL' ? 'All' : selectedRecoveryExec}
