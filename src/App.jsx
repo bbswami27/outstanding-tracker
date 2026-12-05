@@ -116,6 +116,26 @@ function netDocumentRows(rows) {
     return Array.from(grouped.values()).filter(x=>x.base).map(x=>({...x.base,gross:x.gross/100,provision:x.provision/100,amount:(x.gross+x.provision)/100}));
 }
 
+const summaryOnlyType = r => ['STRINGER','BUREAU CHIEF'].includes(String(r.typeKey || r.typeLabel || '').trim().toUpperCase().replace(/[_-]/g,' '));
+function adjustedExportRows(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const k=JSON.stringify([r.busiArea,r.customer,r.typeKey]);
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(r);
+  }
+  const out=[];
+  for(const group of groups.values()){
+    const docs=netDocumentRows(group);
+    const first=group[0];
+    const base={'Business Area':first.busiArea,'Customer Code':first.customer,'Party Name':first.partyName,'Customer Type':first.typeLabel};
+    if(summaryOnlyType(first)){
+      out.push({...base,'Detail Level':'Customer Summary','Document No.':'','Gross O/S':docs.reduce((s,r)=>s+r.gross,0),'Provision Adjustment':docs.reduce((s,r)=>s+r.provision,0),'Net O/S':docs.reduce((s,r)=>s+r.amount,0)});
+    }else for(const d of docs)out.push({...base,'Detail Level':'Document','Document No.':d.docNo,'Document Date':d.docDate,'Ageing Status':d._status,'Gross O/S':d.gross,'Provision Adjustment':d.provision,'Net O/S':d.amount});
+  }
+  return out;
+}
+
 export default function App() {
   const [masterOpen,setMasterOpen]=useState(false);
   const [customerMaster,setCustomerMaster]=useState(()=>{try{return JSON.parse(localStorage.getItem('abr_customer_master_v1')||'{}')}catch{return {}}});
@@ -1038,6 +1058,7 @@ export default function App() {
   };
 
   const openPartyDetail = (partyRow) => {
+    if (summaryOnlyType(partyRow)) return;
     setSelectedParty({
       customer: partyRow.customer,
       partyName: partyRow.label,
@@ -1796,24 +1817,7 @@ export default function App() {
                     className="btn-export"
                     onClick={() =>
                       exportRowsToExcel(
-                        level3PartyRows.map((p) => ({
-                          Period: formatMonthFullYear(selectedYear, selectedMonth),
-                          'Business Area': p.busiArea,
-                          Category: p.category,
-                          'Recovery Executive': p.agentName,
-                          'Customer Code': p.customer,
-                          'Party Name': p.label,
-                          City: p.city,
-                          'Unit (Sales Org)': p.salesOrg,
-                          Overdue: p.overdue,
-                          Due: p.due,
-                          'Not Due': p.notDue,
-                          Total: p.total,
-                          'Projected Collection': p.projected,
-                          'Actual Collection': p.actual,
-                          'Plan Balance': p.planBalance,
-                          Bills: p.count,
-                        })),
+                        adjustedExportRows(level3ExecRows.filter(r => level3PartyRows.some(p => p.customer === r.customer && p.busiArea === r.busiArea && p.category === r._category) && (selectedUnit === 'ALL' || r.salesOrg === selectedUnit))),
                         `Party_Wise_${selectedBusiArea}_${selectedRecoveryExec}_${selectedYear}_${selectedMonth}.xlsx`,
                         'Party Wise'
                       )
@@ -2856,7 +2860,7 @@ export default function App() {
                           key={p.key}
                           className="clickable-row"
                           onClick={() =>
-                            setExecSelectedParty({
+                            !summaryOnlyType(p) && setExecSelectedParty({
                               customer: p.customer,
                               partyName: p.label,
                               busiArea: p.busiArea,
@@ -3025,15 +3029,7 @@ export default function App() {
               className="btn-export"
               onClick={() =>
                 exportRowsToExcel(
-                  typeSummaryRows.map((r) => ({
-                    Type: r.label,
-                    Overdue: r.overdue,
-                    Due: r.due,
-                    'Not Due': r.notDue,
-                    'Total Outstanding': r.total,
-                    Parties: r.partyCount,
-                    Bills: r.count,
-                  })),
+                  adjustedExportRows(scopedRows),
                   'Type_Wise_Outstanding.xlsx',
                   'Type Wise'
                 )
