@@ -131,7 +131,19 @@ function adjustedExportRows(rows) {
   return out;
 }
 
-function PartyContactPanel({contact={}}) {
+function printPartyStatement(party,rows,asOn,internal) {
+ const docs=netDocumentRows(rows);
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const amount=d=>internal?d.amount:d.gross;
+ const total=docs.reduce((sum,d)=>sum+amount(d),0);
+ if(!internal&&!window.confirm('Customer statement uses gross ledger balances, excluding internal provision adjustments. Confirm these balances are approved for external sharing.'))return;
+ const w=window.open('','_blank');
+ if(!w){alert('Allow pop-ups to preview and print the statement.');return;}
+ w.opener=null;
+ w.document.write('<!doctype html><html><head><title>Outstanding Statement</title><style>body{font:12px Arial;color:#172033;margin:24px}h1,h2{text-align:center}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:left}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><h1>DB CORP LIMITED</h1><h2>'+ (internal?'Internal Outstanding Statement':'Customer Outstanding Statement')+'</h2><p>Party: '+esc(party.partyName)+' | Customer: '+esc(party.customer)+' | Unit: '+esc(party.busiArea)+' | As on: '+esc(asOn)+'</p><table><thead><tr><th>Document No.</th><th>Date</th><th>Ageing</th><th>Status</th><th>Gross O/S</th>'+(internal?'<th>Provision</th><th>Net O/S</th>':'')+'</tr></thead><tbody>'+docs.map(d=>'<tr><td>'+esc(d.docNo)+'</td><td>'+esc(d.docDate)+'</td><td>'+esc(d._ageDays)+'</td><td>'+esc(d._status)+'</td><td>'+esc(formatINR(d.gross))+'</td>'+(internal?'<td>'+esc(formatINR(d.provision))+'</td><td>'+esc(formatINR(d.amount))+'</td>':'')+'</tr>').join('')+'</tbody></table><h3>Total '+(internal?'Net Outstanding':'Ledger Outstanding')+': '+esc(formatINR(total))+'</h3><p>Finance &amp; Accounts Department</p><button onclick="window.print()">Print / Save as PDF</button></body></html>');
+ w.document.close();
+}
+function PartyContactPanel({contact={},party,rows=[],asOn}) {
  const phone=String(contact.mobile||'').replace(/[^+\d]/g,'');
  const raw=String(contact.whatsapp||contact.mobile||'').replace(/\D/g,'');
  const wa=raw.length===10?'91'+raw:raw;
@@ -139,6 +151,7 @@ function PartyContactPanel({contact={}}) {
  return <div style={{padding:12,marginBottom:12,overflowWrap:'anywhere'}}>
  <strong>Party Contact Details</strong><div>Contact Person: {contact.contactPerson||'Not updated'}</div><div>Email: {email||'Not updated'}</div><div>Mobile: {contact.mobile||'Not updated'}</div><div>WhatsApp: {contact.whatsapp||'Not updated'}</div><div>Address: {contact.address||'Not updated'}</div>
  <div style={{display:'flex',gap:12,flexWrap:'wrap',marginTop:8}}>
+ {party&&<><button onClick={()=>printPartyStatement(party,rows,asOn,true)}>Internal PDF</button><button onClick={()=>printPartyStatement(party,rows,asOn,false)}>Customer PDF</button></>}
  {phone&&<a href={'tel:'+phone}>Call Party</a>}
  {email&&<a href={'mailto:'+email.replace(/[\r\n?]/g,'')+'?subject=Outstanding%20Statement'}>Compose Email</a>}
  {wa.length>=10&&wa.length<=15&&<a href={'https://wa.me/'+wa} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
@@ -2090,7 +2103,7 @@ export default function App() {
           {/* LEVEL 4: Party Detail Bill-wise */}
           {level === 4 && selectedParty && (
             <section className="panel">
-<PartyContactPanel contact={customerMaster[masterKey(selectedParty)]}/>
+<PartyContactPanel contact={customerMaster[masterKey(selectedParty)]} party={selectedParty} rows={level4AllPartyBills} asOn={dateConfig.asOnDate}/>
 
               <div className="panel-header">
                 <div className="panel-title">
@@ -2930,7 +2943,7 @@ export default function App() {
 
           {execSelectedAgent && execSelectedParty && (
             <section className="panel">
-<PartyContactPanel contact={customerMaster[masterKey(execSelectedParty)]}/>
+<PartyContactPanel contact={customerMaster[masterKey(execSelectedParty)]} party={execSelectedParty} rows={execPartyBills} asOn={dateConfig.asOnDate}/>
 
               <div className="panel-header">
                 <div className="panel-title">
