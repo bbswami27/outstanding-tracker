@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -131,6 +134,44 @@ function adjustedExportRows(rows) {
   return out;
 }
 
+function statementPdf(party,rows,asOn,internal) {
+ const docs=netDocumentRows(rows);
+ const clean=v=>String(v??'').replace(/[^ -~]/g,'?').replace(/([\\()])/g,'\\$1');
+ const money=v=>Number(v||0).toFixed(2);
+ const lines=['DB CORP LIMITED - DAINIK BHASKAR','Outstanding Statement - '+(internal?'INTERNAL':'CUSTOMER'),'Party: '+party.partyName,'Customer: '+party.customer+' | Unit: '+party.busiArea+' | As on: '+asOn,'',internal?'Document No.       Date          Gross             Provision           Net':'Document No.       Date          Ledger Outstanding'];
+ for(const d of docs)lines.push(String(d.docNo||'').slice(0,18).padEnd(19)+String(d.docDate||'').slice(0,12).padEnd(14)+money(d.gross).padStart(16)+(internal?money(d.provision).padStart(20)+money(d.amount).padStart(16):''));
+ lines.push('', 'Total '+(internal?'Net Outstanding: ':'Ledger Outstanding: ')+'INR '+money(docs.reduce((a,d)=>a+(internal?d.amount:d.gross),0)));
+ const objects=['','<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'];
+ const kids=[];
+ for(let i=0;i<lines.length;i+=43){
+  const page=objects.length,stream=page+1;kids.push(page+' 0 R');
+  const body='BT /F1 10 Tf 40 790 Td 17 TL '+lines.slice(i,i+43).map((l,j)=>(j?'T* ':'')+'('+clean(l)+') Tj').join('\n')+' ET';
+  objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+stream+' 0 R >>','<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream');
+ }
+ objects[2]='<< /Type /Pages /Count '+kids.length+' /Kids ['+kids.join(' ')+'] >>';
+ let pdf='%PDF-1.4\n',offsets=[0];
+ for(let i=1;i<objects.length;i++){offsets.push(pdf.length);pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n';}
+ const xref=pdf.length;pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+ return pdf;
+}
+async function sharePartyPdf(party,rows,asOn,internal,share) {
+ if(!internal&&!window.confirm('Confirm gross ledger balances are approved for external sharing.'))return;
+ if(internal&&share){alert('Internal statements are download only.');return;}
+ try{
+ const pdf=statementPdf(party,rows,asOn,internal);
+ const name='Outstanding_'+String(party.customer).replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+(internal?'Internal':'Customer')+'.pdf';
+ const blob=new Blob([pdf],{type:'application/pdf'});
+ if(Capacitor.isNativePlatform()){
+ const saved=await Filesystem.writeFile({path:name,data:btoa(pdf),directory:Directory.Cache});
+ await Share.share({title:'Outstanding Statement',files:[saved.uri],dialogTitle:share?'Share customer statement':'Save statement'});
+ }else{
+ const file=new File([blob],name,{type:'application/pdf'});
+ if(share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Outstanding Statement'});return;}
+ const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ if(share)alert('PDF downloaded. Attach it manually in your email or WhatsApp.');
+ }
+ }catch(e){if(e.name!=='AbortError')alert('PDF action failed: '+e.message);}
+}
 function printPartyStatement(party,rows,asOn,internal) {
  const docs=netDocumentRows(rows);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -151,7 +192,7 @@ function PartyContactPanel({contact={},party,rows=[],asOn}) {
  return <div style={{padding:12,marginBottom:12,overflowWrap:'anywhere'}}>
  <strong>Party Contact Details</strong><div>Contact Person: {contact.contactPerson||'Not updated'}</div><div>Email: {email||'Not updated'}</div><div>Mobile: {contact.mobile||'Not updated'}</div><div>WhatsApp: {contact.whatsapp||'Not updated'}</div><div>Address: {contact.address||'Not updated'}</div>
  <div style={{display:'flex',gap:12,flexWrap:'wrap',marginTop:8}}>
- {party&&<><button onClick={()=>printPartyStatement(party,rows,asOn,true)}>Internal PDF</button><button onClick={()=>printPartyStatement(party,rows,asOn,false)}>Customer PDF</button></>}
+ {party&&<><button onClick={()=>printPartyStatement(party,rows,asOn,true)}>Internal PDF</button><button onClick={()=>printPartyStatement(party,rows,asOn,false)}>Customer PDF</button><button onClick={()=>sharePartyPdf(party,rows,asOn,false,false)}>Download Customer PDF</button><button onClick={()=>sharePartyPdf(party,rows,asOn,false,true)}>Share Customer PDF</button></>}
  {phone&&<a href={'tel:'+phone}>Call Party</a>}
  {email&&<a href={'mailto:'+email.replace(/[\r\n?]/g,'')+'?subject=Outstanding%20Statement'}>Compose Email</a>}
  {wa.length>=10&&wa.length<=15&&<a href={'https://wa.me/'+wa} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
