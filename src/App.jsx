@@ -825,7 +825,15 @@ export default function App() {
   }, [level3ExecRows, selectedParty, selectedUnit]);
 
   const level4FilteredBills = useMemo(() => {
-    let list = level4AllPartyBills;
+    const grouped = new Map();
+    for (const row of level4AllPartyBills) {
+      const key = row.docNo ? String(row.docNo).trim().replace(/^0+(?=\d)/,'').replace(/\.0+$/,'') : 'row:'+row.id;
+      const prev = grouped.get(key) || {base:null,gross:0,provision:0};
+      if (row.docType === 'PRV') prev.provision += Math.round(row.amount*100);
+      else { prev.gross += Math.round(row.amount*100); if (!prev.base) prev.base=row; }
+      grouped.set(key,prev);
+    }
+    let list = Array.from(grouped.values()).filter(x=>x.base).map(x=>({...x.base,gross:x.gross/100,provision:x.provision/100,amount:(x.gross+x.provision)/100}));
     if (
       billDocFilter === 'overdue' ||
       billDocFilter === 'due' ||
@@ -2209,13 +2217,13 @@ export default function App() {
                       <th>Unit</th>
                       <th>Sales Off</th>
                       <th>Recovery Executive</th>
-                      <th>Narration / Text</th>
+                      <th>Narration / Text</th><th className="num">Gross O/S (₹)</th><th className="num">Provision (₹)</th>
                       <th
                         className="num"
                         style={{ cursor: 'pointer' }}
                         onClick={() => toggleSort(setBillSort, 'amount')}
                       >
-                        Amount (₹)
+                        Net O/S (₹)
                         <SortIcon active={billSort.key === 'amount'} dir={billSort.dir} />
                       </th>
                     </tr>
@@ -2259,7 +2267,7 @@ export default function App() {
                             )}
                           </span>
                         </td>
-                        <td style={{ maxWidth: 280 }}>{b.text || '—'}</td>
+                        <td style={{ maxWidth: 280 }}>{b.text || '—'}</td><td className="num">{formatINR(b.gross)}</td><td className="num">{formatINR(b.provision)}</td>
                         <td
                           className={`num ${b.amount < 0 ? 'amt-neg' : ''}`}
                           style={{ fontWeight: 700 }}
@@ -2273,7 +2281,7 @@ export default function App() {
                     <tr>
                       <td colSpan={11}>
                         Filtered Total ({level4FilteredBills.length} Documents)
-                      </td>
+                      </td><td className="num">{formatINR(level4FilteredBills.reduce((s,r)=>s+r.gross,0))}</td><td className="num">{formatINR(level4FilteredBills.reduce((s,r)=>s+r.provision,0))}</td>
                       <td className="num">
                         {formatINR(level4FilteredBills.reduce((s, r) => s + r.amount, 0))}
                       </td>
