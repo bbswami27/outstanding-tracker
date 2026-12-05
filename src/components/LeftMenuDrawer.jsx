@@ -83,6 +83,7 @@ export default function LeftMenuDrawer({
           {/* 1. Reports & Tabs */}
           <div className="drawer-section">
             <div className="drawer-section-title">REPORTS &amp; TABS</div>
+<button type="button" className="drawer-item" onClick={()=>navTo("daily_visits")}><CalendarRange size={17}/><div><strong>Daily Visit Report</strong><span>Customer visits and reported collections</span></div></button>
 
             <button
               type="button"
