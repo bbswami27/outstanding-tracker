@@ -116,7 +116,6 @@ function netDocumentRows(rows) {
     return Array.from(grouped.values()).filter(x=>x.base).map(x=>({...x.base,gross:x.gross/100,provision:x.provision/100,amount:(x.gross+x.provision)/100}));
 }
 
-const summaryOnlyType = r => ['STRINGER','BUREAU CHIEF'].includes(String(r.typeKey || r.typeLabel || '').trim().toUpperCase().replace(/[_-]/g,' '));
 function adjustedExportRows(rows) {
   const groups = new Map();
   for (const r of rows) {
@@ -127,11 +126,7 @@ function adjustedExportRows(rows) {
   const out=[];
   for(const group of groups.values()){
     const docs=netDocumentRows(group);
-    const first=group[0];
-    const base={'Business Area':first.busiArea,'Customer Code':first.customer,'Party Name':first.partyName,'Customer Type':first.typeLabel};
-    if(summaryOnlyType(first)){
-      out.push({...base,'Detail Level':'Customer Summary','Document No.':'','Gross O/S':docs.reduce((s,r)=>s+r.gross,0),'Provision Adjustment':docs.reduce((s,r)=>s+r.provision,0),'Net O/S':docs.reduce((s,r)=>s+r.amount,0)});
-    }else for(const d of docs)out.push({...base,'Detail Level':'Document','Document No.':d.docNo,'Document Date':d.docDate,'Ageing Status':d._status,'Gross O/S':d.gross,'Provision Adjustment':d.provision,'Net O/S':d.amount});
+    for(const d of docs)out.push({'Business Area':d.busiArea,'Customer Code':d.customer,'Party Name':d.partyName,'Customer Type':d.typeLabel,'Unit':d.salesOrg,'Recovery Executive':d._effectiveAgent,'Document No.':d.docNo,'Document Date':d.docDate,'Document Type':d.docType,'Ageing Days':d._ageDays,'Ageing Status':d._status,'Narration':d.text,'Gross O/S':d.gross,'Provision Adjustment':d.provision,'Net O/S':d.amount});
   }
   return out;
 }
@@ -1058,7 +1053,6 @@ export default function App() {
   };
 
   const openPartyDetail = (partyRow) => {
-    if (summaryOnlyType(partyRow)) return;
     setSelectedParty({
       customer: partyRow.customer,
       partyName: partyRow.label,
@@ -2860,7 +2854,7 @@ export default function App() {
                           key={p.key}
                           className="clickable-row"
                           onClick={() =>
-                            !summaryOnlyType(p) && setExecSelectedParty({
+                            setExecSelectedParty({
                               customer: p.customer,
                               partyName: p.label,
                               busiArea: p.busiArea,
