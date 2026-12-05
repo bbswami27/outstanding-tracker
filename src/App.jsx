@@ -184,6 +184,29 @@ function printPartyStatement(party,rows,asOn,internal) {
  w.document.write('<!doctype html><html><head><title>Outstanding Statement</title><style>body{font:12px Arial;color:#172033;margin:24px}h1,h2{text-align:center}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:left}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><h1>DB CORP LIMITED</h1><h2>'+ (internal?'Internal Outstanding Statement':'Customer Outstanding Statement')+'</h2><p>Party: '+esc(party.partyName)+' | Customer: '+esc(party.customer)+' | Unit: '+esc(party.busiArea)+' | As on: '+esc(asOn)+'</p><table><thead><tr><th>Document No.</th><th>Date</th><th>Ageing</th><th>Status</th><th>Gross O/S</th>'+(internal?'<th>Provision</th><th>Net O/S</th>':'')+'</tr></thead><tbody>'+docs.map(d=>'<tr><td>'+esc(d.docNo)+'</td><td>'+esc(d.docDate)+'</td><td>'+esc(d._ageDays)+'</td><td>'+esc(d._status)+'</td><td>'+esc(formatINR(d.gross))+'</td>'+(internal?'<td>'+esc(formatINR(d.provision))+'</td><td>'+esc(formatINR(d.amount))+'</td>':'')+'</tr>').join('')+'</tbody></table><h3>Total '+(internal?'Net Outstanding':'Ledger Outstanding')+': '+esc(formatINR(total))+'</h3><p>Finance &amp; Accounts Department</p><button onclick="window.print()">Print / Save as PDF</button></body></html>');
  w.document.close();
 }
+function PartyFollowUp({party}) {
+ const key='abr_followup_v1:'+masterKey(party);
+ const [history,setHistory]=useState(()=>{try{return JSON.parse(localStorage.getItem(key)||'[]')}catch{return []}});
+ const [draft,setDraft]=useState({mode:'Call',status:'Pending',amount:'',paymentDate:'',nextDate:'',remarks:''});
+ const field=(k,v)=>setDraft(d=>({...d,[k]:v}));
+ function save(e){e.preventDefault();try{
+ const next=[{...draft,recordedAt:new Date().toISOString()},...history];
+ localStorage.setItem(key,JSON.stringify(next));setHistory(next);
+ setDraft({mode:'Call',status:'Pending',amount:'',paymentDate:'',nextDate:'',remarks:''});
+ }catch(err){alert('Unable to save follow-up: '+err.message)}}
+ return <details style={{padding:12,border:'1px solid #ccc',borderRadius:8,margin:'12px 0'}}>
+ <summary>Recovery Follow-up ({history.length})</summary>
+ <p>Device-local history. Record actual communication manually.</p>
+ <form onSubmit={save} style={{display:'grid',gap:8,gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))'}}>
+ <label>Mode<select value={draft.mode} onChange={e=>field('mode',e.target.value)}>{['Call','Email','WhatsApp','Visit','Other'].map(v=><option key={v}>{v}</option>)}</select></label>
+ <label>Status<select value={draft.status} onChange={e=>field('status',e.target.value)}>{['Pending','Contacted','Payment Promised','Disputed','Payment Received','No Response'].map(v=><option key={v}>{v}</option>)}</select></label>
+ <label>Commitment Amount (INR)<input type="number" min="0" step="0.01" value={draft.amount} onChange={e=>field('amount',e.target.value)}/></label>
+ <label>Expected Payment Date<input type="date" value={draft.paymentDate} onChange={e=>field('paymentDate',e.target.value)}/></label>
+ <label>Next Follow-up Date<input type="date" value={draft.nextDate} onChange={e=>field('nextDate',e.target.value)}/></label>
+ <label>Remarks<textarea required value={draft.remarks} onChange={e=>field('remarks',e.target.value)}/></label>
+ <button type="submit">Save Follow-up</button></form>
+ <div style={{overflowX:'auto'}}><table><thead><tr>{['Recorded','Mode','Status','Commitment','Payment Date','Next Follow-up','Remarks'].map(v=><th key={v}>{v}</th>)}</tr></thead><tbody>{history.map((h,i)=><tr key={i}><td>{new Date(h.recordedAt).toLocaleString()}</td><td>{h.mode}</td><td>{h.status}</td><td>{h.amount}</td><td>{h.paymentDate}</td><td>{h.nextDate}</td><td>{h.remarks}</td></tr>)}</tbody></table></div></details>;
+}
 function PartyContactPanel({contact={},party,rows=[],asOn}) {
  const phone=String(contact.mobile||'').replace(/[^+\d]/g,'');
  const raw=String(contact.whatsapp||contact.mobile||'').replace(/\D/g,'');
@@ -2144,6 +2167,7 @@ export default function App() {
           {/* LEVEL 4: Party Detail Bill-wise */}
           {level === 4 && selectedParty && (
             <section className="panel">
+<PartyFollowUp key={masterKey(selectedParty)} party={selectedParty}/>
 <PartyContactPanel contact={customerMaster[masterKey(selectedParty)]} party={selectedParty} rows={level4AllPartyBills} asOn={dateConfig.asOnDate}/>
 
               <div className="panel-header">
@@ -2984,6 +3008,7 @@ export default function App() {
 
           {execSelectedAgent && execSelectedParty && (
             <section className="panel">
+<PartyFollowUp key={masterKey(execSelectedParty)} party={execSelectedParty}/>
 <PartyContactPanel contact={customerMaster[masterKey(execSelectedParty)]} party={execSelectedParty} rows={execPartyBills} asOn={dateConfig.asOnDate}/>
 
               <div className="panel-header">
