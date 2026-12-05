@@ -131,6 +131,20 @@ function adjustedExportRows(rows) {
   return out;
 }
 
+function PartyContactPanel({contact={}}) {
+ const phone=String(contact.mobile||'').replace(/[^+\d]/g,'');
+ const raw=String(contact.whatsapp||contact.mobile||'').replace(/\D/g,'');
+ const wa=raw.length===10?'91'+raw:raw;
+ const email=String(contact.email||'').trim();
+ return <div style={{padding:12,marginBottom:12,overflowWrap:'anywhere'}}>
+ <strong>Party Contact Details</strong><div>Contact Person: {contact.contactPerson||'Not updated'}</div><div>Email: {email||'Not updated'}</div><div>Mobile: {contact.mobile||'Not updated'}</div><div>WhatsApp: {contact.whatsapp||'Not updated'}</div><div>Address: {contact.address||'Not updated'}</div>
+ <div style={{display:'flex',gap:12,flexWrap:'wrap',marginTop:8}}>
+ {phone&&<a href={'tel:'+phone}>Call Party</a>}
+ {email&&<a href={'mailto:'+email.replace(/[\r\n?]/g,'')+'?subject=Outstanding%20Statement'}>Compose Email</a>}
+ {wa.length>=10&&wa.length<=15&&<a href={'https://wa.me/'+wa} target="_blank" rel="noopener noreferrer">Open WhatsApp</a>}
+ </div></div>;
+}
+
 export default function App() {
   const [masterOpen,setMasterOpen]=useState(false);
   const [customerMaster,setCustomerMaster]=useState(()=>{try{return JSON.parse(localStorage.getItem('abr_customer_master_v1')||'{}')}catch{return {}}});
@@ -2076,6 +2090,8 @@ export default function App() {
           {/* LEVEL 4: Party Detail Bill-wise */}
           {level === 4 && selectedParty && (
             <section className="panel">
+<PartyContactPanel contact={customerMaster[masterKey(selectedParty)]}/>
+
               <div className="panel-header">
                 <div className="panel-title">
                   <button type="button" className="btn-export" onClick={() => setLevel(3)}>
@@ -2914,6 +2930,8 @@ export default function App() {
 
           {execSelectedAgent && execSelectedParty && (
             <section className="panel">
+<PartyContactPanel contact={customerMaster[masterKey(execSelectedParty)]}/>
+
               <div className="panel-header">
                 <div className="panel-title">
                   <button
