@@ -104,6 +104,18 @@ const BUCKET_LABELS = {
   not_due: 'Not Dues',
 };
 
+function netDocumentRows(rows) {
+    const grouped = new Map();
+    for (const row of rows) {
+      const key = row.docNo ? String(row.docNo).trim().replace(/^0+(?=\d)/,'').replace(/\.0+$/,'') : 'row:'+row.id;
+      const prev = grouped.get(key) || {base:null,gross:0,provision:0};
+      if (row.docType === 'PRV') prev.provision += Math.round(row.amount*100);
+      else { prev.gross += Math.round(row.amount*100); if (!prev.base) prev.base=row; }
+      grouped.set(key,prev);
+    }
+    return Array.from(grouped.values()).filter(x=>x.base).map(x=>({...x.base,gross:x.gross/100,provision:x.provision/100,amount:(x.gross+x.provision)/100}));
+}
+
 export default function App() {
   const [masterOpen,setMasterOpen]=useState(false);
   const [customerMaster,setCustomerMaster]=useState(()=>{try{return JSON.parse(localStorage.getItem('abr_customer_master_v1')||'{}')}catch{return {}}});
@@ -825,15 +837,7 @@ export default function App() {
   }, [level3ExecRows, selectedParty, selectedUnit]);
 
   const level4FilteredBills = useMemo(() => {
-    const grouped = new Map();
-    for (const row of level4AllPartyBills) {
-      const key = row.docNo ? String(row.docNo).trim().replace(/^0+(?=\d)/,'').replace(/\.0+$/,'') : 'row:'+row.id;
-      const prev = grouped.get(key) || {base:null,gross:0,provision:0};
-      if (row.docType === 'PRV') prev.provision += Math.round(row.amount*100);
-      else { prev.gross += Math.round(row.amount*100); if (!prev.base) prev.base=row; }
-      grouped.set(key,prev);
-    }
-    let list = Array.from(grouped.values()).filter(x=>x.base).map(x=>({...x.base,gross:x.gross/100,provision:x.provision/100,amount:(x.gross+x.provision)/100}));
+    let list = netDocumentRows(level4AllPartyBills);
     if (
       billDocFilter === 'overdue' ||
       billDocFilter === 'due' ||
@@ -978,12 +982,12 @@ export default function App() {
 
   const execPartyBills = useMemo(() => {
     if (!execSelectedParty) return [];
-    return execAgentRows
+    return netDocumentRows(execAgentRows
       .filter(
         (r) =>
           r.customer === execSelectedParty.customer &&
           r.busiArea === execSelectedParty.busiArea
-      )
+      ))
       .sort((a, b) => a.docDate.localeCompare(b.docDate));
   }, [execAgentRows, execSelectedParty]);
 
@@ -2102,7 +2106,9 @@ export default function App() {
                           'Sales Off': b.salesOff,
                           'Recovery Executive': b._effectiveAgent,
                           Narration: b.text,
-                          Amount: b.amount,
+                          'Gross O/S': b.gross,
+                          'Provision Adjustment': b.provision,
+                          'Net O/S': b.amount,
                         })),
                         `Party_Bills_${selectedParty.customer}.xlsx`,
                         'Bill Wise'
@@ -2931,7 +2937,9 @@ export default function App() {
                         'Doc Type': b.docType,
                         Unit: b.salesOrg,
                         Narration: b.text,
-                        Amount: b.amount,
+                        'Gross O/S': b.gross,
+                        'Provision Adjustment': b.provision,
+                        'Net O/S': b.amount,
                       })),
                       `RecExec_${execSelectedAgent}_${execSelectedParty.customer}.xlsx`,
                       'Bills'
@@ -2953,7 +2961,7 @@ export default function App() {
                       <th>Unit</th>
                       <th>Sales Off</th>
                       <th>Narration</th>
-                      <th className="num">Amount (₹)</th>
+                      <th className="num">Gross O/S (₹)</th><th className="num">Provision (₹)</th><th className="num">Net O/S (₹)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -2972,7 +2980,7 @@ export default function App() {
                         </td>
                         <td>{b.salesOrg}</td>
                         <td>{b.salesOff}</td>
-                        <td>{b.text || '—'}</td>
+                        <td>{b.text || '—'}</td><td className="num">{formatINR(b.gross)}</td><td className="num">{formatINR(b.provision)}</td>
                         <td className="num" style={{ fontWeight: 700 }}>
                           {formatINR(b.amount)}
                         </td>
@@ -2981,7 +2989,7 @@ export default function App() {
                   </tbody>
                   <tfoot>
                     <tr>
-                      <td colSpan={8}>Total ({execPartyBills.length} Docs)</td>
+                      <td colSpan={8}>Total ({execPartyBills.length} Docs)</td><td className="num">{formatINR(execPartyBills.reduce((s,r)=>s+r.gross,0))}</td><td className="num">{formatINR(execPartyBills.reduce((s,r)=>s+r.provision,0))}</td>
                       <td className="num">
                         {formatINR(execPartyBills.reduce((s, r) => s + r.amount, 0))}
                       </td>
