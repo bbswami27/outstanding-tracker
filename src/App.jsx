@@ -110,7 +110,7 @@ function netDocumentRows(rows) {
       const key = row.docNo ? String(row.docNo).trim().replace(/^0+(?=\d)/,'').replace(/\.0+$/,'') : 'row:'+row.id;
       const prev = grouped.get(key) || {base:null,gross:0,provision:0};
       if (row.docType === 'PRV') prev.provision += Math.round(row.amount*100);
-      else { prev.gross += Math.round(row.amount*100); if (!prev.base) prev.base=row; }
+      else { prev.gross += Math.round((row.gross ?? row.amount)*100); prev.provision += Math.round((row.provision ?? 0)*100); if (!prev.base) prev.base=row; }
       grouped.set(key,prev);
     }
     return Array.from(grouped.values()).filter(x=>x.base).map(x=>({...x.base,gross:x.gross/100,provision:x.provision/100,amount:(x.gross+x.provision)/100}));
@@ -567,7 +567,13 @@ export default function App() {
 
   // Classify all rows
   const classifiedRows = useMemo(() => {
-    return dataset.rows.map((r) => {
+    const groups = new Map();
+    for (const row of dataset.rows) {
+      const key = JSON.stringify([row.busiArea,row.customer,row.salesOrg]);
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    return Array.from(groups.values()).flatMap(netDocumentRows).map((r) => {
       const entry=customerMaster[masterKey(r)];
       const typeKey=mappedType(r,entry);
       r={...r,typeKey,typeLabel:formatTypeLabel(typeKey)};
@@ -639,8 +645,8 @@ export default function App() {
         jxAmount += r.amount;
         jxCount += 1;
       }
-      if (r.docType === 'PRV') {
-        prvAmount += r.amount;
+      if (r.provision) {
+        prvAmount += r.provision;
         prvCount += 1;
       }
     }
@@ -902,8 +908,8 @@ export default function App() {
       due,
       notDue,
       total: overdue + due + notDue,
-      gross: level4AllPartyBills.filter(b => b.docType !== 'PRV').reduce((sum,b) => sum + b.amount,0),
-      provision: level4AllPartyBills.filter(b => b.docType === 'PRV').reduce((sum,b) => sum + b.amount,0),
+      gross: level4AllPartyBills.reduce((sum,b) => sum + (b.gross ?? b.amount),0),
+      provision: level4AllPartyBills.reduce((sum,b) => sum + (b.provision ?? 0),0),
       projected: Number(plan.projected) || 0,
       actual: Number(plan.actual) || 0,
     };
