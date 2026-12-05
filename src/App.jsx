@@ -185,6 +185,27 @@ function printPartyStatement(party,rows,asOn,internal) {
  w.document.write('<!doctype html><html><head><title>Outstanding Statement</title><style>body{font:12px Arial;color:#172033;margin:24px}h1,h2{text-align:center}table{border-collapse:collapse;width:100%}th,td{border:1px solid #aaa;padding:6px;text-align:left}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}@media print{button{display:none}}</style></head><body><h1>DB CORP LIMITED</h1><h2>'+ (internal?'Internal Outstanding Statement':'Customer Outstanding Statement')+'</h2><p>Party: '+esc(party.partyName)+' | Customer: '+esc(party.customer)+' | Unit: '+esc(party.busiArea)+' | As on: '+esc(asOn)+'</p><table><thead><tr><th>Document No.</th><th>Date</th><th>Ageing</th><th>Status</th><th>Gross O/S</th>'+(internal?'<th>Provision</th><th>Net O/S</th>':'')+'</tr></thead><tbody>'+docs.map(d=>'<tr><td>'+esc(d.docNo)+'</td><td>'+esc(d.docDate)+'</td><td>'+esc(d._ageDays)+'</td><td>'+esc(d._status)+'</td><td>'+esc(formatINR(d.gross))+'</td>'+(internal?'<td>'+esc(formatINR(d.provision))+'</td><td>'+esc(formatINR(d.amount))+'</td>':'')+'</tr>').join('')+'</tbody></table><h3>Total '+(internal?'Net Outstanding':'Ledger Outstanding')+': '+esc(formatINR(total))+'</h3><p>Finance &amp; Accounts Department</p><button onclick="window.print()">Print / Save as PDF</button></body></html>');
  w.document.close();
 }
+function HorizontalAgeing({rows,role,canManage,asOn,onBack}) {
+ const [path,setPath]=useState([]),[mode,setMode]=useState('Unit');
+ const permitted=role.role==='executive'?rows.filter(r=>r._effectiveAgent===role.executiveName):canManage?rows:[];
+ const levels=mode==='Unit'?['Unit','Customer Type','Customer','Document']:['Executive','Unit','Customer Type','Customer','Document'];
+ const keyFor=(r,l)=>l==='Unit'?String(r.busiArea):l==='Executive'?String(r._effectiveAgent):l==='Customer Type'?String(r.typeKey):l==='Customer'?masterKey(r):JSON.stringify([r.busiArea,r.customer,r.salesOrg,r.docNo,r.docDate]);
+ const labelFor=(r,l)=>l==='Customer'?r.customer+' - '+r.partyName:l==='Document'?r.docNo+' / '+r.docDate:keyFor(r,l);
+ const current=levels[path.length];
+ const scoped=permitted.filter(r=>path.every((p,i)=>keyFor(r,levels[i])===p.key));
+ const slabs=['Future','0–30','31–60','61–90','91–120','121–180','181–365','365+','Unknown Date'];
+ const cents=v=>Math.round(Number(v||0)*100);
+ function bucket(r){if(!r.docDate||!Number.isFinite(r._ageDays))return 8;const n=r._ageDays;return n<0?0:n<=30?1:n<=60?2:n<=90?3:n<=120?4:n<=180?5:n<=365?6:7;}
+ function empty(key,label){return {key,label,ages:Array(9).fill(0),gross:0,provision:0,net:0}}
+ function add(a,r){const n=cents(r.amount);a.ages[bucket(r)]+=n;a.net+=n;a.gross+=cents(r.gross??r.amount);a.provision+=cents(r.provision);}
+ const groups=new Map(),total=empty('total','Total');
+ for(const r of scoped){const k=keyFor(r,current);if(!groups.has(k))groups.set(k,empty(k,labelFor(r,current)));add(groups.get(k),r);add(total,r);}
+ const list=[...groups.values()].sort((a,b)=>a.label.localeCompare(b.label));
+ const headers=[current,...slabs,'Gross O/S','Provision','Net O/S'];
+ const values=a=>[a.label,...a.ages.map(n=>n/100),a.gross/100,a.provision/100,a.net/100];
+ function exportAge(){const w=DVRXLSX.utils.book_new();const sh=DVRXLSX.utils.aoa_to_sheet([['As on',asOn],['Scope',path.map(p=>p.label).join(' / ')||'All authorized rows'],headers,...list.map(values),values(total)]);DVRXLSX.utils.book_append_sheet(w,sh,'Ageing');DVRXLSX.writeFile(w,'Horizontal_Ageing.xlsx');}
+ return <section className="panel" style={{padding:12}}><button onClick={onBack}>Back to Dashboard</button><h2>Horizontal Outstanding Ageing</h2><label>View <select value={mode} onChange={e=>{setMode(e.target.value);setPath([])}}><option>Unit</option><option>Executive</option></select></label><p>As on {asOn} | Net ageing in INR</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button onClick={()=>setPath([])}>All</button>{path.map((p,i)=><button key={i} onClick={()=>setPath(path.slice(0,i+1))}>{p.label}</button>)}<button disabled={!path.length} onClick={()=>setPath(path.slice(0,-1))}>Back</button><button onClick={exportAge}>Export Excel</button></div><div style={{overflowX:'auto',marginTop:12}}><table style={{whiteSpace:'nowrap'}}><thead><tr>{headers.map((h,i)=><th key={h} style={i===0?{position:'sticky',left:0,background:'#fff',zIndex:1}:undefined}>{h}</th>)}</tr></thead><tbody>{[...list,total].map(a=><tr key={a.key}>{values(a).map((v,i)=><td key={i} style={i===0?{position:'sticky',left:0,background:'#fff',zIndex:1}:undefined}>{i===0&&a!==total&&path.length<levels.length-1?<button onClick={()=>setPath([...path,{key:a.key,label:a.label}])}>{v}</button>:i===0?v:formatINR(v)}</td>)}</tr>)}</tbody></table></div></section>;
+}
 function DailyVisitReport({rows,role,onBack,canManage}) {
  const executive=role.role==='executive'?role.executiveName:'';
  const allowed=role.role==='executive'?rows.filter(r=>r._effectiveAgent===executive):rows;
@@ -3126,6 +3147,7 @@ export default function App() {
       )}
 
       {activeTab === 'daily_visits' && <DailyVisitReport key={roleState.role+':'+(roleState.executiveName||'')} rows={classifiedRows} role={roleState} canManage={canEditTargets} onBack={()=>setActiveTab('drilldown')}/>}
+      {activeTab === 'horizontal_ageing' && <HorizontalAgeing key={roleState.role+':'+(roleState.executiveName||'')} rows={classifiedRows} role={roleState} canManage={canEditTargets} asOn={dateConfig.asOnDate} onBack={()=>setActiveTab('drilldown')}/>}
       {/* TAB 3: Type-wise Summary */}
       {activeTab === 'types' && (
         <section className="panel">
