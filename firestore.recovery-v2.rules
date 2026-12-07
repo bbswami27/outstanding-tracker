@@ -20,6 +20,11 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    match /abr_v2_staff/{id} {
+      allow read: if manager();
+      allow create, update: if manager() && request.resource.data.keys().hasOnly(['name','businessArea','city','designation','email','phone']) && request.resource.data.name is string && request.resource.data.businessArea is string && request.resource.data.city is string && request.resource.data.designation is string && request.resource.data.email is string && request.resource.data.phone is string;
+      allow delete: if false;
+    }
     match /abr_v2_customers/{customerId} {
       allow get, list: if manager() || (executive() && resource.data.executiveUid == request.auth.uid);
       allow create, update, delete: if manager();
