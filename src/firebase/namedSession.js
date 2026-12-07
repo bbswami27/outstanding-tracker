@@ -7,7 +7,7 @@ export async function authorizedIdentity(user = auth.currentUser) {
   const snapshot = await getDocFromServer(doc(db, 'abr_v2_users', user.uid));
   const profile = snapshot.data();
   if (auth.currentUser?.uid !== user.uid || profile?.active !== true ||
-      !['superadmin', 'admin', 'executive'].includes(profile.role)) {
+      !['superadmin', 'admin', 'executive', 'recovery_head', 'abr_executive'].includes(profile.role)) {
     throw new Error('Account not authorized');
   }
   return { uid: user.uid, email: user.email, role: profile.role };
