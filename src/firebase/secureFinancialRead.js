@@ -11,6 +11,12 @@ export async function readHaryanaSnapshot(){
  const after=await getDocFromServer(ref);
  const current=await authorizedIdentity();
  if(current.uid!==me.uid||current.role!==me.role||!after.exists()||JSON.stringify(before.data())!==JSON.stringify(after.data()))throw Error('Session or dataset changed; retry');
- return {manifest:after.data(),chunks:chunks.docs.map(d=>({id:d.id,data:d.data()}))};
+ const manifest=after.data();
+ if(!Number.isInteger(manifest.chunkCount)||manifest.chunkCount<0||!Number.isInteger(manifest.rowCount)||manifest.rowCount<0)throw Error('Invalid manifest');
+ const ordered=chunks.docs.map(d=>d.data()).sort((a,b)=>a.index-b.index);
+ if(ordered.length!==manifest.chunkCount||ordered.some((c,i)=>c.index!==i||c.updatedAt!==manifest.updatedAt||!Array.isArray(c.rows)))throw Error('Incomplete or inconsistent snapshot');
+ const rows=ordered.flatMap(c=>c.rows);
+ if(rows.length!==manifest.rowCount||rows.some(r=>!Number.isFinite(r.a)))throw Error('Row reconciliation failed');
+ return {manifest,rows};
 }
 // Legacy writers are not atomic. Use only after authorized administrator pauses writes.
