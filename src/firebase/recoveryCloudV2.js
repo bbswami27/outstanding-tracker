@@ -25,6 +25,8 @@ export function createRecoveryCloud(config) {
   identity,
   customers:()=>list('abr_v2_customers','executiveUid'),
   activities:()=>list('abr_v2_activity','ownerUid'),
+  async staff(){const me=await identity();if(me.role==='executive')throw Error('Manager required');return list('abr_v2_staff','unused')},
+  async saveStaff(id,data){const me=await identity();if(me.role==='executive')throw Error('Manager required');if(!id||id.includes('/'))throw Error('Invalid staff ID');const fields=Object.fromEntries(['name','businessArea','city','designation','email','phone'].map(k=>[k,String(data[k]||'').trim()]));if(!fields.name||!fields.businessArea)throw Error('Name and business area required');await setDoc(doc(db,'abr_v2_staff',id),fields)},
   async saveCustomer(id,data){const me=await identity();if(me.role==='executive')throw Error('Manager required');await setDoc(doc(db,'abr_v2_customers',id),data,{merge:true})},
   async addActivity(partyId,kind,payload){const me=await identity();if(!['visit','followup'].includes(kind))throw Error('Invalid activity');return addDoc(collection(db,'abr_v2_activity'),{ownerUid:me.uid,partyId,kind,payload,createdAt:serverTimestamp()})}
  };
