@@ -1,0 +1,534 @@
+[
+  {
+    "businessArea": "PANI",
+    "city": "KARNAL",
+    "designation": "CENTER HEAD",
+    "name": "PARDEEP SHARMA",
+    "email": "pardeep.kumar7@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "KARNAL",
+    "designation": "MKT",
+    "name": "VIKAS KUMAR",
+    "email": "vikas.kumar1@knocdoor.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "SONIPAT",
+    "designation": "MKT",
+    "name": "RAJESH JHA",
+    "email": "rajesh.jha1@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "SONIPAT",
+    "designation": "MKT",
+    "name": "VIKAS SEHRAWAT",
+    "email": "vikas.sehrawat@dhrsl.com"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "SONIPAT",
+    "designation": "MKT",
+    "name": "SUMIT DIXIT",
+    "email": "sumit.dixit@knocdoor.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "AMBALA",
+    "designation": "MKT",
+    "name": "ANOOP SINGH",
+    "email": "anoop.singh@knocdoor.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "AMBALA",
+    "designation": "MKT",
+    "name": "VISHAL",
+    "email": "vishal.1@knocdoor.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "YAMUNANAGAR",
+    "designation": "CENTER HEAD",
+    "name": "CHETAN SINGH",
+    "email": "chetan.singh@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "YAMUNANAGAR",
+    "designation": "MKT",
+    "name": "ANURAG",
+    "email": "anurag.1@knocdoor.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "KURUKSHETRA",
+    "designation": "MKT",
+    "name": "VINOD SHARMA",
+    "email": "vinod.sharma@knocdoor.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "ROHTAK",
+    "designation": "CENTER HEAD",
+    "name": "MANISH AGGARWAL",
+    "email": "manish.agarwal1@dbcorp.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "ROHTAK",
+    "designation": "MKT",
+    "name": "AJAY JASPAL",
+    "email": "ajay.jaspal@knocdoor.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "ROHTAK",
+    "designation": "MKT",
+    "name": "JITESH SHARMA",
+    "email": "jitesh.sharma1@knocdoor.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "ROHTAK",
+    "designation": "MKT",
+    "name": "PAWAN CHOUHAN",
+    "email": "pawan.chauhan@bgeniusltd.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "JHAJJAR",
+    "designation": "MKT",
+    "name": "ARUN TIWARI",
+    "email": "arun.tiwari@knocdoor.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "JHAJJAR",
+    "designation": "MKT",
+    "name": "PANKAJ KUMAR",
+    "email": "pankaj.kumar7@dbcorp.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "BAHADURGARH",
+    "designation": "MKT",
+    "name": "RAHUL KUMAR",
+    "email": "rahul.kumar2@dhrsl.com"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "REWARI",
+    "designation": "UNIT HEAD",
+    "name": "SUNIL SHARMA",
+    "email": "sunil.sharma9@dbcorp.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "REWARI",
+    "designation": "MKT",
+    "name": "SANJAY KUMAR",
+    "email": "ku.sanjay@dbcorp.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "REWARI",
+    "designation": "MKT",
+    "name": "MANISH YADAV",
+    "email": "manish.yadav2@dbcorp.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "REWARI",
+    "designation": "MKT",
+    "name": "PARAS BATRA",
+    "email": "paras.batra@knocdoor.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "NARNAUL",
+    "designation": "MKT",
+    "name": "ANGRAJ SAHU",
+    "email": "angraj.1@knocdoor.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "NARNAUL",
+    "designation": "MKT",
+    "name": "SUMIT KUMAR",
+    "email": "sumit.kumar@knocdoor.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "MAHENDERGARH",
+    "designation": "MKT",
+    "name": "HARGYAN SINGH",
+    "email": "hargyan.singh@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HISAR",
+    "designation": "UNIT HEAD",
+    "name": "KRISHAN KUMAR",
+    "email": "krishan.kumar1@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HISAR",
+    "designation": "MKT",
+    "name": "DILIP KUMAR",
+    "email": "dilip.kumar4@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HISAR",
+    "designation": "MKT",
+    "name": "NAVEEN KUMAR",
+    "email": "naveen.1@bgeniusltd.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HISAR",
+    "designation": "MKT",
+    "name": "RAMNI",
+    "email": "ramni.1@knocdoor.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HISAR",
+    "designation": "MKT",
+    "name": "ANKIT KAUSHIK",
+    "email": "ankit.kaushik@knocdoor.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "DADRI",
+    "designation": "MKT",
+    "name": "OMBIR LAMBA",
+    "email": "omvirlamba@gmail.com"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "BHIWANI",
+    "designation": "MKT",
+    "name": "RISHABH MALL",
+    "email": "rishabh.mall@knocdoor.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "BHIWANI",
+    "designation": "MKT",
+    "name": "BHUPENDER SHARMA",
+    "email": "bhupender.sharma1@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "BHIWANI",
+    "designation": "MKT",
+    "name": "PARAMJEET",
+    "email": "paramjeet.1@knocdoor.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "BHIWANI",
+    "designation": "MKT",
+    "name": "ALOK",
+    "email": "alok.1@knocdoor.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "FATEHABAD",
+    "designation": "MKT",
+    "name": "BRIGHT KUMAR",
+    "email": "bright.kumar@knocdoor.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "SIRSA",
+    "designation": "MKT",
+    "name": "DINESH BISHNOI",
+    "email": "dinesh.bishnoi2@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "SIRSA",
+    "designation": "MKT",
+    "name": "PARDEEP KUMAR",
+    "email": "ravi.1@knocdoor.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HANSI",
+    "designation": "MKT",
+    "name": "RAVI KUMAR",
+    "email": "ravi.1@knocdoor.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "ROHTAK UNIT",
+    "designation": "RECOVERY",
+    "name": "RAVI KASHYAP",
+    "email": "ravi.kashyap@dbcorp.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "ROHTAK UNIT",
+    "designation": "RECOVERY",
+    "name": "SUMIT RANA",
+    "email": "sumit.kumar@bgeniusltd.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "REWARI UNIT",
+    "designation": "RECOVERY",
+    "name": "AJIT SINGH",
+    "email": "ajit.singh@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HARYANA",
+    "designation": "F & A",
+    "name": "DEEPAK SHARMA",
+    "email": "deepaksharma@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "SIRSA",
+    "designation": "RECOVERY",
+    "name": "SANJEEV KAKKAR",
+    "email": "sanjeev.kakkar@bgeniusltd.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HISAR",
+    "designation": "RECOVERY",
+    "name": "RAJESH KUMAR",
+    "email": "rajesh.kumar1@bgeniusltd.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "FATEHABAD",
+    "designation": "RECOVERY",
+    "name": "SANDEEP KUMAR",
+    "email": "sandeepbhakar87@gmail.com"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "PANIPAT SONIPAT",
+    "designation": "RECOVERY",
+    "name": "SANDEEP SHARMA",
+    "email": "sandeep.k@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "KARNAL KURUKSHETRA",
+    "designation": "RECOVERY",
+    "name": "GURPREET SINGH",
+    "email": "gurpreet.singh@bgeniusltd.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "AMBALA YAMUNANAGAR",
+    "designation": "RECOVERY",
+    "name": "PARDEEP SHARMA",
+    "email": "pradeep_sharma@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "KAITHAL JIND",
+    "designation": "RECOVERY",
+    "name": "CHIMAN LAL",
+    "email": "chiman.lal@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "HARYANA",
+    "designation": "BILLING",
+    "name": "VINOD KUMAR",
+    "email": "vinod.ku@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "PANI UNIT",
+    "designation": "B. HEAD",
+    "name": "KIREET PANDEY",
+    "email": "kireet.pandey@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "REWA ROHT HISS UNIT",
+    "designation": "B. HEAD",
+    "name": "BIJENDER SINGH",
+    "email": "bijender.singh1@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "HARYANA",
+    "designation": "F & A",
+    "name": "BHARAT BHUSHAN",
+    "email": "bharat.bhushan1@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "HARYANA",
+    "designation": "F & A",
+    "name": "MOHINDER KUMAR",
+    "email": "k.mohinder@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "HARYANA",
+    "designation": "MIS",
+    "name": "SONU KUMAR",
+    "email": "sonu.kumar2@bgeniusltd.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "HARYANA",
+    "designation": "ADVT.",
+    "name": "ROHIT KUMAR",
+    "email": "k.rohit@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "PANIPAT",
+    "designation": "BUREAU CHIEF",
+    "name": "SUBHASH RAI",
+    "email": "subhash.ray@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "KARNAL",
+    "designation": "BUREAU CHIEF",
+    "name": "PARDEEP KUMAR",
+    "email": "pardeep.kumar1@bgeniusltd.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "SONIPAT",
+    "designation": "BUREAU CHIEF",
+    "name": "JITENDER KUMAR BOORA",
+    "email": "b.jitender@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "JIND",
+    "designation": "BUREAU CHIEF",
+    "name": "SHIV GAUR",
+    "email": "shiv.gaur@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "AMBALA",
+    "designation": "BUREAU CHIEF",
+    "name": "PAWAN PASSI",
+    "email": "pawan.kumar22@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "KURUKSHETRA",
+    "designation": "BUREAU CHIEF",
+    "name": "SANJEEV RANA",
+    "email": "r.sanjeev@dbcorp.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "KAITHAL",
+    "designation": "BUREAU CHIEF",
+    "name": "RAVINDER SHARMA",
+    "email": "ravinderkumar.sharma@bgeniusltd.in"
+  },
+  {
+    "businessArea": "PANI",
+    "city": "YAMUNANAGAR",
+    "designation": "BUREAU CHIEF",
+    "name": "DHARMESH PANDY",
+    "email": "dc.pandey@dbcorp.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "REWARI",
+    "designation": "BUREAU CHIEF",
+    "name": "AJAY BHATIA",
+    "email": "bhatia.ajay@dbcorp.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "NARNAUL",
+    "designation": "BUREAU CHIEF",
+    "name": "MANISH KUMAR",
+    "email": "manish.kumar13@dbcorp.in"
+  },
+  {
+    "businessArea": "REWA",
+    "city": "MAHENDERGARH",
+    "designation": "BUREAU CHIEF",
+    "name": "ANAND SHARMA",
+    "email": "anand.sharma@knocdoor.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "ROHTAK",
+    "designation": "BUREAU CHIEF",
+    "name": "SURENDER BHARDWAJ",
+    "email": "surender.27@dhrsl.com"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "JHAJJAR",
+    "designation": "BUREAU CHIEF",
+    "name": "DEVENDER SUKLA",
+    "email": "devendra.shukla@dbcorp.in"
+  },
+  {
+    "businessArea": "ROHT",
+    "city": "BAHADURGARH",
+    "designation": "BUREAU CHIEF",
+    "name": "DHEERAJ SHARMA",
+    "email": "dheeraj.sharma1@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HISAR",
+    "designation": "BUREAU CHIEF",
+    "name": "SHAILENDRA SHARMA",
+    "email": "shailendra.sharma@bgeniusltd.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "HANSI",
+    "designation": "BUREAU CHIEF",
+    "name": "MANOJ BHAYANA",
+    "email": "manoj.bhayana1@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "BHIWANI",
+    "designation": "BUREAU CHIEF",
+    "name": "BHUPENDER KUMAR",
+    "email": "bhupender.kumar@bgeniusltd.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "DADRI",
+    "designation": "BUREAU CHIEF",
+    "name": "SUKHDEEP",
+    "email": "sukhdeep@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "SIRSA",
+    "designation": "BUREAU CHIEF",
+    "name": "KULDEEP",
+    "email": "kuldeep@dbcorp.in"
+  },
+  {
+    "businessArea": "HISS",
+    "city": "FATEHABAD",
+    "designation": "BUREAU CHIEF",
+    "name": "SANJAY AHUJA",
+    "email": "sanjay.ahuja@dbcorp.in"
+  }
+]
