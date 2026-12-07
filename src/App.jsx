@@ -27,6 +27,7 @@ import {
   Users,
 } from 'lucide-react';
 import CustomerMaster, {masterKey,mappedType} from './components/CustomerMaster';
+import StaffDirectory from './components/StaffDirectory';
 import AreaSummaryReport from './components/AreaSummaryReport';
 import BillingModal from './components/BillingModal';
 import DailyCollectionModal from './components/DailyCollectionModal';
@@ -3222,6 +3223,7 @@ export default function App() {
       {activeTab === 'horizontal_ageing' && <HorizontalAgeing key={roleState.role+':'+(roleState.executiveName||'')} rows={classifiedRows} role={roleState} canManage={canEditTargets} asOn={dateConfig.asOnDate} onBack={()=>setActiveTab('drilldown')}/>}
       {activeTab === 'followup_dashboard' && <FollowUpDashboard rows={classifiedRows} role={roleState} canManage={canEditTargets} onBack={()=>setActiveTab('drilldown')}/>}
       {activeTab === 'report_actions' && <ReportActionHistory role={roleState} canManage={canEditTargets} onBack={()=>setActiveTab('drilldown')}/>}
+      {activeTab === 'staff_directory' && canEditTargets && <StaffDirectory onBack={()=>setActiveTab('drilldown')}/>}
       {/* TAB 3: Type-wise Summary */}
       {activeTab === 'types' && (
         <section className="panel">
