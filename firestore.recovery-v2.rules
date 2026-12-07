@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profile() {
+      return get(/databases/$(database)/documents/abr_v2_users/$(request.auth.uid)).data;
+    }
+    function activeUser() {
+      return signedIn() && profile().active == true;
+    }
+    function manager() {
+      return activeUser() && profile().role in ['superadmin', 'admin'];
+    }
+    function executive() {
+      return activeUser() && profile().role == 'executive';
+    }
+
+    match /abr_v2_users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /abr_v2_customers/{customerId} {
+      allow get, list: if manager() || (executive() && resource.data.executiveUid == request.auth.uid);
+      allow create, update, delete: if manager();
+    }
+
+    match /abr_v2_activity/{activityId} {
+      allow get, list: if manager() || (executive() && resource.data.ownerUid == request.auth.uid);
+      allow create: if executive()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.kind in ['visit', 'followup']
+        && exists(/databases/$(database)/documents/abr_v2_customers/$(request.resource.data.partyId))
+        && get(/databases/$(database)/documents/abr_v2_customers/$(request.resource.data.partyId)).data.executiveUid == request.auth.uid;
+      allow update, delete: if manager();
+    }
+
+    // Existing live Outstanding Tracker collections are deliberately untouched.
+  }
+}
