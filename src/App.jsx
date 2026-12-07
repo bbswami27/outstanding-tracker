@@ -1,3 +1,4 @@
+import RecoveryCloudPanel from './components/RecoveryCloudPanel';
 import * as DVRXLSX from 'xlsx';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -3223,6 +3224,7 @@ export default function App() {
         </>
       )}
 
+      {activeTab === 'daily_visits' && <RecoveryCloudPanel key={roleState.role+':'+(roleState.executiveName||'')}/>}
       {activeTab === 'daily_visits' && <DailyVisitReport key={roleState.role+':'+(roleState.executiveName||'')} rows={classifiedRows} role={roleState} canManage={canEditTargets} onBack={()=>setActiveTab('drilldown')}/>}
       {activeTab === 'horizontal_ageing' && <HorizontalAgeing key={roleState.role+':'+(roleState.executiveName||'')} rows={classifiedRows} role={roleState} canManage={canEditTargets} asOn={dateConfig.asOnDate} onBack={()=>setActiveTab('drilldown')}/>}
       {activeTab === 'followup_dashboard' && <FollowUpDashboard rows={classifiedRows} role={roleState} canManage={canEditTargets} onBack={()=>setActiveTab('drilldown')}/>}
