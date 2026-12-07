@@ -5,6 +5,7 @@ service cloud.firestore {
   function profile() { return get(/databases/$(database)/documents/abr_v2_users/$(request.auth.uid)).data; }
   function active() { return signed() && profile().active == true; }
   function manager() { return active() && profile().role in ['superadmin','admin']; }
+  function haryanaReader() { return active() && profile().role in ['superadmin','admin','recovery_head','abr_executive']; }
   function superadmin() { return active() && profile().role == 'superadmin'; }
   function assigned(party) { return active() && profile().role == 'executive' && get(/databases/$(database)/documents/abr_v2_customers/$(party)).data.executiveUid == request.auth.uid; }
   match /abr_v2_users/{uid} {
@@ -18,12 +19,12 @@ service cloud.firestore {
       allow delete: if false;
     }
   match /abr_v2_customers/{party} {
-   allow read: if manager() || (active() && profile().role == 'executive' && resource.data.executiveUid == request.auth.uid);
+   allow read: if haryanaReader() || (active() && profile().role == 'executive' && resource.data.executiveUid == request.auth.uid);
    allow create, update: if manager();
    allow delete: if superadmin();
   }
   match /abr_v2_activity/{id} {
-   allow read: if manager() || (active() && profile().role == 'executive' && resource.data.ownerUid == request.auth.uid);
+   allow read: if haryanaReader() || (active() && profile().role == 'executive' && resource.data.ownerUid == request.auth.uid);
    allow create: if active() && request.resource.data.ownerUid == request.auth.uid
     && request.resource.data.keys().hasOnly(['ownerUid','partyId','kind','payload','createdAt'])
     && request.resource.data.kind in ['visit','followup']
@@ -34,9 +35,9 @@ service cloud.firestore {
   }
   // Legacy datasets contain all customers in shared documents: managers only.
   // Legacy PIN config is deliberately inaccessible to every client.
-  match /abr_dataset_chunks/{id} { allow read: if manager(); allow write: if false; }
-  match /abr_state/dataset_meta { allow read: if manager(); allow write: if false; }
-  match /abr_months/{document=**} { allow read: if manager(); allow write: if false; }
+  match /abr_dataset_chunks/{id} { allow read: if haryanaReader(); allow write: if false; }
+  match /abr_state/dataset_meta { allow read: if haryanaReader(); allow write: if false; }
+  match /abr_months/{document=**} { allow read: if haryanaReader(); allow write: if false; }
   match /{document=**} { allow read, write: if false; }
  }
 }
