@@ -1,0 +1,39 @@
+name: V1.3 consolidated test package
+on:
+  push:
+    branches: ['repair/v1.2.1-save-edit']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          npx cap init "Outstanding Tracker" "com.dbcl.outstandingtracker" --web-dir dist
+          npx cap add android
+          npx cap sync android
+      - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
+      - run: |
+          mkdir -p package/Web
+          cp -r dist/. package/Web/
+          cp android/app/build/outputs/apk/debug/app-debug.apk package/Outstanding_Tracker_V1.3_debug.apk
+          git archive --format=zip --output=package/Source.zip HEAD
+          printf '%s\n' "Test package only. Generated Android application ID com.dbcl.outstandingtracker is provisional; verify against previous installed APK. Cloud staging configuration not supplied. Not production approved." > package/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Outstanding_Tracker_V1.3_Test_Package
+          path: package/
+          if-no-files-found: error
