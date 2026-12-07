@@ -14,7 +14,12 @@ service cloud.firestore {
   match /abr_v2_users/{uid} {
    allow get: if signed() && (request.auth.uid == uid || manager());
    allow list: if manager();
-   allow write: if false;
+   allow update: if superadmin() && request.auth.uid != uid
+     && resource.data.role != 'superadmin'
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disabledRights'])
+     && request.resource.data.disabledRights is list
+     && request.resource.data.disabledRights.hasOnly(['recoveryMapping','customerTypeMapping','recoveryTarget','collectionProjection','outstandingUpload','provisionUpload','billingUpload','collectionUpload','staffEdit']);
+   allow create, delete: if false;
   }
     match /abr_v2_staff/{id} {
       allow read: if manager();
