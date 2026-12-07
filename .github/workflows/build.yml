@@ -1,0 +1,28 @@
+name: Outstanding Tracker build check
+on:
+  push:
+    branches:
+      - repair/v1.2.1-save-edit
+  pull_request:
+    branches:
+      - repair/v1.2.1-save-edit
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build web app
+        run: npm run build
+      - name: Verify build output
+        run: test -s dist/index.html
