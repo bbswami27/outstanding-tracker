@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import CustomerMaster, {masterKey,mappedType} from './components/CustomerMaster';
 import StaffDirectory from './components/StaffDirectory';
+import staffDirectory from './data/staffDirectory.json';
 import AreaSummaryReport from './components/AreaSummaryReport';
 import BillingModal from './components/BillingModal';
 import DailyCollectionModal from './components/DailyCollectionModal';
@@ -802,6 +803,7 @@ export default function App() {
     for (const r of classifiedRows) {
       if (r._effectiveAgent) set.add(r._effectiveAgent);
     }
+    for (const person of staffDirectory) if (person.designation === 'RECOVERY') set.add(person.name);
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [classifiedRows]);
 
