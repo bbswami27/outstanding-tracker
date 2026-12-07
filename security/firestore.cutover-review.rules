@@ -6,6 +6,9 @@ service cloud.firestore {
   function active() { return signed() && profile().active == true; }
   function manager() { return active() && profile().role in ['superadmin','admin']; }
   function haryanaReader() { return active() && profile().role in ['superadmin','admin','recovery_head','abr_executive']; }
+  function enabledRight(right) { return !('disabledRights' in profile()) || !(right in profile().disabledRights); }
+  function canMapRecovery() { return superadmin() || (active() && profile().role in ['admin','recovery_head'] && enabledRight('recoveryMapping')); }
+  function canMapType() { return superadmin() || (active() && profile().role in ['admin','abr_executive'] && enabledRight('customerTypeMapping')); }
   function superadmin() { return active() && profile().role == 'superadmin'; }
   function assigned(party) { return active() && profile().role == 'executive' && get(/databases/$(database)/documents/abr_v2_customers/$(party)).data.executiveUid == request.auth.uid; }
   match /abr_v2_users/{uid} {
@@ -20,7 +23,12 @@ service cloud.firestore {
     }
   match /abr_v2_customers/{party} {
    allow read: if haryanaReader() || (active() && profile().role == 'executive' && resource.data.executiveUid == request.auth.uid);
-   allow create, update: if manager();
+   allow create: if manager();
+   allow update: if superadmin() ||
+     (canMapRecovery() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['executiveUid','executiveName']) &&
+      request.resource.data.executiveUid is string && request.resource.data.executiveName is string) ||
+     (canMapType() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['customerType']) &&
+      request.resource.data.customerType in ['Agency','INS','Non-Acc','Stringer','Bureau Chief','Direct','Govt']);
    allow delete: if superadmin();
   }
   match /abr_v2_activity/{id} {
