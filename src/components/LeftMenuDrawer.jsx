@@ -41,6 +41,7 @@ export default function LeftMenuDrawer({
   selectedMonth,
   onOpenRoleModal,
   onOpenCustomerMaster,
+  onOpenRecoveryRules,
   onInstallApp,
   onOpenOutstandingUpload,
   onOpenDailyCollectionUpload,
@@ -81,6 +82,7 @@ export default function LeftMenuDrawer({
         <div className="drawer-body">
           {canEditTargets && <button type="button" className={`drawer-item ${activeTab === 'staff_directory' ? 'drawer-item-active' : ''}`} onClick={()=>navTo('staff_directory')}><Contact size={17}/><div><strong>Haryana Staff Directory</strong><span>76 staff contacts, designation and email IDs</span></div></button>}
           {canEditTargets && <button className="drawer-item" onClick={onOpenCustomerMaster}><UserCheck size={17}/><div><strong>Customer &amp; Recovery Executive Master</strong><span>Manual editing and Excel mapping</span></div></button>}
+          {canEditTargets && <button className="drawer-item" onClick={onOpenRecoveryRules}><UserCheck size={17}/><div><strong>Recovery Executive Mapping Rules</strong><span>Automatic assignment by customer and area</span></div></button>}
           {onInstallApp && <button type="button" className="drawer-item" onClick={() => { onClose(); onInstallApp(); }}><Download size={17}/><div><strong>Install App</strong><span>Install on supported browser</span></div></button>}
           {/* 1. Reports & Tabs */}
           <div className="drawer-section">
