@@ -1,4 +1,4 @@
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'firebase/auth';
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail } from 'firebase/auth';
 import { doc, getDocFromServer } from 'firebase/firestore';
 import { auth, db } from './firebaseClient';
 
@@ -32,3 +32,5 @@ export function observeNamedSession(callback) {
   });
   return () => { generation++; unsubscribe(); };
 }
+
+export const resetNamedPassword = email => sendPasswordResetEmail(auth,email.trim());
