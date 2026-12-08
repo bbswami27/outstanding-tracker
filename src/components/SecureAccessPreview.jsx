@@ -15,7 +15,7 @@ function FinancialSummary(){
 function CloudRules({customers}){
  const [rules,setRules]=useState(null),[error,setError]=useState(''),[version,setVersion]=useState(0);
  useEffect(()=>{let live=true;loadRecoveryRules().then(x=>{if(live)setRules(x)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[version]);
- return <section><p>Shared rule configuration. Saving does not yet migrate customer assignments.</p><button onClick={()=>{setRules(null);setError('');setVersion(x=>x+1)}}>Reload cloud rules</button>{error&&<p role="alert">{error}</p>}{rules&&<RecoveryRules key={version} value={rules} rows={[]} executives={[...new Set(customers.map(c=>c.executiveName).filter(Boolean))]} onSave={async next=>{await saveRecoveryRules(next);setRules(next)}}/>}</section>
+ return <section><p>Shared rule configuration. Saving does not yet migrate customer assignments.</p><button onClick={()=>{setRules(null);setError('');setVersion(x=>x+1)}}>Reload cloud rules</button>{error&&<p role="alert">{error}</p>}{rules&&<RecoveryRules cloud key={version} value={rules} rows={[]} executives={[...new Set(customers.map(c=>c.executiveName).filter(Boolean))]} onSave={async next=>{await saveRecoveryRules(next);setRules(next)}}/>}</section>
 }
 function Dashboard({identity}){
  const [tab,setTab]=useState('customers'),[data,setData]=useState(null),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
