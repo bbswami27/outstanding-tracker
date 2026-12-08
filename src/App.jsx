@@ -1,3 +1,4 @@
+import RecoveryRules,{RULE_KEY,resolveRecoveryRule} from './components/RecoveryRules';
 import RecoveryCloudPanel from './components/RecoveryCloudPanel';
 import * as DVRXLSX from 'xlsx';
 import { Capacitor } from '@capacitor/core';
@@ -344,6 +345,8 @@ function PartyContactPanel({contact={},party,rows=[],asOn}) {
 
 export default function App() {
   const [masterOpen,setMasterOpen]=useState(false);
+  const [recoveryRules,setRecoveryRules]=useState(()=>{try{const x=JSON.parse(localStorage.getItem(RULE_KEY)||'[]');return Array.isArray(x)?x:[]}catch{return []}});
+  const [rulesOpen,setRulesOpen]=useState(false);
   const [customerMaster,setCustomerMaster]=useState(()=>{try{return JSON.parse(localStorage.getItem('abr_customer_master_v1')||'{}')}catch{return {}}});
   const [dataset, setDataset] = useState(EMPTY_DATASET);
 
@@ -794,12 +797,10 @@ export default function App() {
         _status: status,
         _ageDays: ageDays,
         _category: getCategoryFromType(r.typeKey),
-        _effectiveAgent: entry?.executive !== undefined ? (entry.executive.trim() || "Unassigned / Blank") : useMappedAgents
-          ? r.agentName
-          : r.rawAgentName || 'Unassigned / Blank',
+        _effectiveAgent: entry?.executive !== undefined ? (entry.executive.trim() || "Unassigned / Blank") : (resolveRecoveryRule(r,recoveryRules) ?? (recoveryRules.some(x=>x.active) ? "Unassigned / Blank" : useMappedAgents ? r.agentName : r.rawAgentName || "Unassigned / Blank")),
       };
     });
-  }, [dataset.rows, dateConfig, useMappedAgents, customerMaster]);
+  }, [dataset.rows, dateConfig, useMappedAgents, customerMaster,recoveryRules]);
 
   const allExecutiveNames = useMemo(() => {
     const set = new Set();
@@ -3328,10 +3329,12 @@ export default function App() {
         </section>
       )}
 
+      {rulesOpen && canEditTargets && <div className="modal-backdrop"><section className="modal-card" style={{background:"white",color:"#172033",padding:16,width:"96vw",maxHeight:"90vh",overflow:"auto"}}><button onClick={()=>setRulesOpen(false)}>Back</button><RecoveryRules value={recoveryRules} rows={classifiedRows} executives={allExecutiveNames.filter(n=>!n.startsWith("Unassigned"))} onSave={next=>{localStorage.setItem(RULE_KEY,JSON.stringify(next));setRecoveryRules(next)}}/></section></div>}
       {masterOpen && canEditTargets && <CustomerMaster rows={dataset.rows} value={customerMaster} onClose={()=>setMasterOpen(false)} onSave={next=>{try{localStorage.setItem('abr_customer_master_v1',JSON.stringify(next));setCustomerMaster(next);setMasterOpen(false);}catch(e){alert('Unable to save: '+e.message)}}}/>}
       <LeftMenuDrawer
         onInstallApp={installPrompt ? handleInstallApp : null}
         onOpenCustomerMaster={()=>{setDrawerOpen(false);setMasterOpen(true)}}
+        onOpenRecoveryRules={()=>{setDrawerOpen(false);setRulesOpen(true)}}
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         activeTab={activeTab}
