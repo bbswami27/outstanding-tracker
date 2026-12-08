@@ -26,6 +26,11 @@ service cloud.firestore {
       allow create, update: if manager() && request.resource.data.keys().hasOnly(['name','businessArea','city','designation','email','phone']) && request.resource.data.name is string && request.resource.data.businessArea is string && request.resource.data.city is string && request.resource.data.designation is string && request.resource.data.email is string && request.resource.data.phone is string;
       allow delete: if false;
     }
+  match /abr_v2_recovery_rules/{id} {
+   allow read: if haryanaReader();
+   allow create, update: if id == 'current' && canMapRecovery() && request.resource.data.keys().hasOnly(['rules','updatedBy','updatedAt']) && request.resource.data.rules is list && request.resource.data.rules.size() <= 200 && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+   allow delete: if false;
+  }
   match /abr_v2_customers/{party} {
    allow read: if haryanaReader() || (active() && profile().role == 'executive' && resource.data.executiveUid == request.auth.uid);
    allow create: if manager();
